@@ -1,0 +1,12 @@
+[submodule "project1"]
+	path = project1
+	url = https://github.com/sugowslt/kotlin-payment-core-api.git
+[submodule "project2"]
+	path = project2
+	url = https://github.com/sugowslt/kotlin-order-settlement-async.git
+[submodule "project3"]
+	path = project3
+	url = https://github.com/sugowslt/kotlin-backend-observability-lab.git
+[submodule "workspace-meta"]
+	path = workspace-meta
+	url = https://github.com/sugowslt/workspace-meta.git
