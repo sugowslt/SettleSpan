@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kotlin Backend Portfolio</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #161a21;
+      --border: #232a35;
+      --text: #d6d7dc;
+      --muted: #8a919d;
+      --accent: #f59f54;
+      --accent-dim: #7a4a1a;
+      --green: #2ecc71;
+      --red: #e74c3c;
+      --blue: #3498db;
+      --purple: #9b59b6;
+      --yellow: #f1c40f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+      line-height: 1.6;
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 48px 24px 72px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-dim);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 44px;
+      line-height: 1.2;
+      margin: 0 0 12px;
+      letter-spacing: -0.01em;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 16px;
+      margin-bottom: 36px;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: #313b4b;
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin: 0 4px 6px 0;
+    }
+
+    .tag.orange {
+      background: #3a2712;
+      color: #f8cb8c;
+      border: 1px solid #5a3b1f;
+    }
+
+    .tag.blue {
+      background: #0f2233;
+      color: #82bfdf;
+      border: 1px solid #1a3b54;
+    }
+
+    .tag.purple {
+      background: #1f1527;
+      color: #c49ae0;
+      border: 1px solid #3a243f;
+    }
+
+    .tag.green {
+      background: #0c2218;
+      color: #6cd9a7;
+      border: 1px solid #143d2b;
+    }
+
+    .tag.yellow {
+      background: #231f07;
+      color: #e8d67a;
+      border: 1px solid #3a3314;
+    }
+
+    .card p {
+      margin: 14px 0 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .quote {
+      border-left: 3px solid var(--accent);
+      padding-left: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      margin: 14px 0 18px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f5f6f8;
+      color: #0f1115;
+      padding: 8px 12px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .btn.secondary {
+      background: #252a35;
+      color: #f3f4f6;
+      border: 1px solid #343b47;
+    }
+
+    .footer {
+      margin-top: 60px;
+      border-top: 1px solid var(--border);
+      padding-top: 22px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="eyebrow">Portfolio Preview</div>
+    <h1>Kotlin Backend Playbook</h1>
+    <p class="sub">
+      결제 API, Kafka 비동기 처리, 운영 관측성까지 같은 선상에서 설계하고,
+      상태 전이/성능/가시성 각 기준을 문서와 코드로 증명한 포트폴리오입니다.
+    </p>
+
+    <div class="flow">
+      <article class="card">
+        <h2>payment-core-api</h2>
+        <div>
+          <span class="tag orange">Spring Boot</span>
+          <span class="tag blue">Cursor</span>
+          <span class="tag green">테스트</span>
+        </div>
+        <p>
+          결제 생성/조회/승인/취소를 상태 전이 규칙으로 제한하고,
+          Offset vs Cursor 비교, soft-delete, 중복키 방어, traceId 응답까지
+          API 수준에서 통제하는 결제 코어입니다.
+        </p>
+        <div class="quote">
+          구현 범위: 상태 머신, DTO 검증, 소프트 삭제, 커서 페이지네이션, 컨트롤러/리포지토리 정리
+        </div>
+        <div class="actions">
+          <a class="btn" href="https://github.com/sugowslt/kotlin-payment-core-api" target="_blank">Repository</a>
+          <a class="btn secondary" href="../payment-core-api/README.md" target="_blank">README</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>order-settlement-async</h2>
+        <div>
+          <span class="tag purple">Kafka</span>
+          <span class="tag yellow">성능 측정</span>
+          <span class="tag blue">Redis</span>
+        </div>
+        <p>
+          주문/정산 흐름을 이벤트 기반으로 전환한 비동기 POC입니다.
+          로컬 인프라를 재현하고, 강제 실패/정상 케이스를 구분 검증한 뒤 Week2~4까지 부하/알림/드릴 기록을 문서로 남겼습니다.
+        </p>
+        <div class="quote">
+          구현 범위: Producer/Consumer 흐름, 환경설정 분리, 실패 시나리오 재현, Kafka metrics 로깅
+        </div>
+        <div class="actions">
+          <a class="btn" href="https://github.com/sugowslt/kotlin-order-settlement-async" target="_blank">Repository</a>
+          <a class="btn secondary" href="../order-settlement-async/README.md" target="_blank">README</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>observability-lab</h2>
+        <div>
+          <span class="tag green">Prometheus</span>
+          <span class="tag yellow">Grafana</span>
+          <span class="tag blue">운영</span>
+        </div>
+        <p>
+          traceId 기반 추적, 구조화 로그, 메트릭 수집, alert 드릴,
+          정상 구간 false-positive 점검까지 운영 관측성 한 사이클을
+          실습 레벨에서 정리한 랩입니다.
+        </p>
+        <div class="quote">
+          구현 범위:TraceIdFilter, OpsEventController, 메트릭 포맷 전환, 드릴 자동화, 운영 리포트
+        </div>
+        <div class="actions">
+          <a class="btn" href="https://github.com/sugowslt/kotlin-backend-observability-lab" target="_blank">Repository</a>
+          <a class="btn secondary" href="../observability-lab/README.md" target="_blank">README</a>
+        </div>
+      </article>
+    </div>
+
+    <div class="footer">
+      Built with Kotlin, Spring Boot, Kafka, Prometheus, Grafana.
+    </div>
+  </div>
+</body>
+</html>
