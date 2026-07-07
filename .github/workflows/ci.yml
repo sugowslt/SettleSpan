@@ -6,5 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: false
       - run: git submodule status --recursive
       - run: test -f README.md && test -f .gitmodules
