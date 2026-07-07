@@ -4,8 +4,16 @@ on: [push, pull_request]
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project:
+          - project1
+          - project2
+          - project3
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: recursive
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -14,4 +22,7 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - run: ./gradlew build -x test
+          cache-dependency-path: |
+            ${{ matrix.project }}/build.gradle.kts
+            ${{ matrix.project }}/gradle/wrapper/gradle-wrapper.properties
+      - run: cd ${{ matrix.project }} && ./gradlew build -x test
