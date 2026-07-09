@@ -1,0 +1,5 @@
+# Project Context
+- Workspace root for 3 linked Kotlin backend repos
+- Do not edit code in submodule directories from here
+- See each subproject's AGENTS.md or .cursorrules for repo-specific rules
+- viewer.html is the entry point for portfolio review
