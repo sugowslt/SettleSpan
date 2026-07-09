@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>order-settlement-async dashboard</title>
+<style>
+  :root{--bg:#f5f7fb;--paper:#ffffff;--ink:#101828;--muted:#667085;--line:#d0d5dd;--accent:#3182f6;--soft:rgba(49,130,246,.10)}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at top left,rgba(49,130,246,.08),transparent 28%),var(--bg);color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;line-height:1.55}
+  .wrap{max-width:1320px;margin:0 auto;padding:32px 28px 120px}
+  .hero{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+  .title{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:clamp(34px,4vw,58px);line-height:1.02;letter-spacing:-.04em;color:#0f172a}
+  .subtitle{margin:14px 0 0;max-width:760px;color:var(--muted);font-size:15px}
+  .pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .pill{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#344054;font-size:12px;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .pill.accent{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700;box-shadow:0 8px 18px rgba(49,130,246,.22)}
+  .section{margin-top:22px;display:grid;gap:14px}
+  .section-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+  .section-head h2{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:20px;letter-spacing:-.03em}
+  .section-head span{color:var(--muted);font-size:12px}
+  .board{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}
+  .card{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 12px 28px rgba(16,24,40,.08)}
+  .card h3{margin:0 0 10px;font-family:Georgia,"Times New Roman",serif;letter-spacing:-.03em}
+  .copy{margin:0;color:#344054;font-size:13px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px}
+  .tag{padding:6px 10px;border-radius:999px;background:#eff8ff;border:1px solid #cde0ff;font-size:11px;color:#175cd3}
+  .tag.dark{background:#eff8ff;color:#175cd3;border-color:#b2ddff}
+  .linkrow{display:flex;gap:10px;flex-wrap:wrap}
+  .link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:12px}
+  .link.primary{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 8px 18px rgba(49,130,246,.22)}
+  .link.secondary{background:#fff;color:#175cd3}
+  .svg{width:100%;display:block}
+  .stack{display:grid;gap:16px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .metric{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 20px rgba(16,24,40,.05)}
+  .metric h3{font-size:13px;margin:0 0 8px}
+  .metric p{margin:0;color:var(--muted);font-size:13px}
+  .log{background:#0f172a;color:#e0e7ff;border:1px solid #1e293b;border-radius:16px;padding:16px;font-size:12px;white-space:pre-wrap}
+  .log .redact{color:#7fb3ff}
+  .table{width:100%;border-collapse:collapse;font-size:13px}
+  .table th,.table td{padding:12px 10px;border-bottom:1px solid #d9cbb8;text-align:left;vertical-align:top}
+  .table th{color:#101828}
+  .table td{color:#344054}
+  .steps{display:grid;gap:12px}
+  .step{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 8px 20px rgba(16,24,40,.05)}
+  .step b{display:block;font-family:Georgia,"Times New Roman",serif;margin-bottom:6px}
+  .step p{margin:0;color:var(--muted);font-size:13px}
+  .footer{margin-top:18px;display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--muted);font-size:12px}
+  .footer a{color:#175cd3;text-decoration:none;border-bottom:1px solid rgba(23,92,211,.22)}
+  @media (min-width:1440px){.wrap{max-width:1280px}.hero,.board,.metric-row{gap:20px}}
+  @media (min-width:1025px){.hero .card{width:min(100%,560px)}.hero .subtitle{max-width:840px}}
+  @media (max-width:1024px){.board,.metric-row{grid-template-columns:1fr 1fr}}
+  @media (max-width:768px){.hero,.board,.metric-row{grid-template-columns:1fr}.wrap{padding:18px 18px 110px}}
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div>
+        <h1 class="title">order-settlement-async</h1>
+        <p class="subtitle">이 페이지는 비동기 실험 노트에 가깝게 구성했습니다. 주문과 정산을 Kafka로 분리해 병목을 줄였고, 처리량 실험과 트러블슈팅 기록이 어떤 과정을 거쳐 나왔는지 보이도록 했습니다.</p>
+        <div class="pills">
+          <a class="pill accent" href="../README.md">README</a>
+          <a class="pill" href="https://github.com/sugowslt/kotlin-order-settlement-async" target="_blank" rel="noreferrer">GitHub</a>
+          <span class="pill">Kafka</span>
+          <span class="pill">Redis</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>stack sheet</h3>
+        <div class="meta"><span class="tag">Kotlin 2.2.21</span><span class="tag">Spring Boot 4.0.3</span><span class="tag">MySQL</span><span class="tag">Docker Compose</span></div>
+        <p class="copy" style="margin-top:12px">주문 API, producer, broker, consumer를 분리해 실험 가능성을 높였습니다.</p>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="section-head"><h2>observability panel</h2><span>first signal</span></div>
+      <div class="board">
+        <div class="card">
+          <svg class="svg" viewBox="0 0 920 250" role="img" aria-label="demo throughput chart">
+            <text x="44" y="24" font-size="12" fill="#6d6257">throughput demo</text>
+            <line x1="48" y1="210" x2="846" y2="210" stroke="#4c4338" />
+            <line x1="48" y1="38" x2="48" y2="210" stroke="#4c4338" />
+            <polyline points="48,178 190,160 332,140 474,124 616,108 758,90 846,84" fill="none" stroke="#3182f6" stroke-width="3" />
+            <polyline points="48,206 190,206 332,206 474,206 616,206 758,206 846,206" fill="none" stroke="#7b6a58" stroke-width="2.5" />
+            <text x="720" y="92" font-size="12" fill="#6d6257">throughput demo</text>
+            <text x="720" y="116" font-size="12" fill="#6d6257">error count demo</text>
+          </svg>
+        </div>
+        <div class="stack">
+          <div class="metric"><h3>demo 1800 RPS</h3><p>최대 부하 구간을 문서화용 데모로 표기했습니다.</p></div>
+          <div class="metric"><h3>error budget ring demo</h3><p>버퍼와 재시도 비용이 커지기 전, 허용 구간을 먼저 보이게 했습니다.</p></div>
+        </div>
+      </div>
+      <div class="metric-row">
+        <div class="metric"><h3>처리량</h3><p>많이 보내는 것보다 꾸준히 재현되는 것을 우선했습니다.</p></div>
+        <div class="metric"><h3>직렬화</h3><p>String payload와 수동 파싱으로 가독성과 복구성을 확보했습니다.</p></div>
+        <div class="metric"><h3>추적성</h3><p>traceId로 producer와 consumer를 하나의 문맥으로 묶었습니다.</p></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>system map</h2><span>event chain</span></div>
+      <div class="board">
+        <div class="card">
+          <svg class="svg" viewBox="0 0 920 240" role="img" aria-label="이벤트 흐름 다이어그램">
+            <rect x="18" y="24" width="884" height="192" rx="18" fill="none" stroke="#6d5c4a" stroke-width="1.5" stroke-dasharray="6 6" />
+            <rect x="44" y="76" width="150" height="58" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <rect x="262" y="76" width="170" height="58" rx="14" fill="#ffeedc" stroke="#d8cab8" />
+            <rect x="498" y="76" width="160" height="58" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <rect x="708" y="76" width="150" height="58" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <text x="119" y="104" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Order API</text>
+            <text x="347" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Producer</text>
+            <text x="578" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Kafka</text>
+            <text x="783" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Consumer</text>
+            <line x1="194" y1="105" x2="262" y2="105" stroke="#3182f6" stroke-width="3" />
+            <line x1="432" y1="105" x2="498" y2="105" stroke="#3182f6" stroke-width="3" />
+            <line x1="658" y1="105" x2="708" y2="105" stroke="#3182f6" stroke-width="3" />
+          </svg>
+        </div>
+        <div class="stack">
+          <div class="card"><h3>무슨 과정인가</h3><p class="copy">주문 요청을 이벤트로 바꾸고, 소비자가 다시 읽는 구조입니다. 중간에 broker가 들어가면서 결합도를 낮췄습니다.</p></div>
+          <div class="card"><h3>왜 이 구조인가</h3><p class="copy">동기 처리의 병목보다 재현 가능한 이벤트 흐름이 작업 설명에 더 적합했습니다.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>troubleshooting</h2><span>what broke / how fixed</span></div>
+      <div class="board">
+        <div class="log">[redacted] 2026-07-09 11:12:09
+WARN  traceId=aa31... consumer lag increase
+WARN  traceId=aa31... payload parsed by string mapper
+INFO  직렬화 경로 단순화
+INFO  재시도 경로 고정
+INFO  pacing 스크립트로 재현성 확보
+<span class="redact">[redacted] order-id, settlement-id, customer-id</span></div>
+        <div class="steps">
+          <div class="step"><b>1. 문제 상황</b><p>주문과 정산이 분리된 뒤 lag가 쌓이기 시작했는데, 처음에는 Kafka 자체 문제처럼 보였습니다. 하지만 소비자 로그를 보면 특정 payload만 반복적으로 실패하고 있었습니다.</p></div>
+          <div class="step"><b>2. 원인 확인</b><p>원인은 복잡한 직렬화 구조와 비정형 payload였습니다. 재시도될수록 메시지 형태가 흐려져서, 어디서 깨지는지 확인하는 데 시간이 오래 걸렸습니다.</p></div>
+          <div class="step"><b>3. 왜 이렇게 풀었나</b><p>문제를 빨리 숨기는 serializer보다, 읽히는 문자열 payload와 고정 pacing이 더 중요했습니다. 이 방식이면 실패 지점과 재현 조건을 동시에 기록할 수 있기 때문입니다.</p></div>
+        </div>
+      </div>
+      <div class="sheet" style="margin-top:6px">
+        <div class="sheet-card"><h3>적용한 수정</h3><ul><li>String payload를 기준 형태로 통일</li><li>재시도 조건과 부하 패턴을 pacing으로 고정</li><li>consumer lag와 payload 오류를 분리해 관찰</li></ul></div>
+        <div class="sheet-card"><h3>실무 판단</h3><p>처음부터 복잡한 메시지 구조를 쓰면 실험보다 해석이 어려워집니다. 이 프로젝트는 성능 수치보다 재현성과 설명 가능성을 먼저 잡는 게 맞았습니다.</p></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>repo health scorecard</h2><span>repo summary</span></div>
+      <div class="card">
+        <table class="table" aria-label="event repository health scorecard">
+          <thead><tr><th>기준</th><th>현재 상태</th><th>근거</th></tr></thead>
+          <tbody>
+            <tr><td>처리량</td><td>안정</td><td>demo 1800 RPS까지 error 0.00%</td></tr>
+            <tr><td>직렬화</td><td>단순</td><td>String payload와 수동 파싱으로 유지</td></tr>
+            <tr><td>추적성</td><td>완료</td><td>traceId가 producer와 consumer를 잇음</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>decision log</h2><span>why this way</span></div>
+      <div class="metric-row">
+        <div class="metric"><h3>문자열로 시작한 이유</h3><p>초기 단계에서는 복잡한 serializer보다 재현성과 로그 가독성이 더 중요했습니다.</p></div>
+        <div class="metric"><h3>pacing을 쓴 이유</h3><p>무한 전송보다 재현 가능한 부하를 고정해야 숫자를 다시 검증할 수 있었습니다.</p></div>
+        <div class="metric"><h3>traceId를 유지한 이유</h3><p>이벤트 경계가 생기면 원인 추적이 끊기므로 발행과 소비를 같은 문맥으로 묶었습니다.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="footer">
+    <span><a href="https://github.com/sugowslt/kotlin-order-settlement-async" target="_blank" rel="noreferrer">GitHub</a></span>
+    <a class="pill accent" href="../README.md">README</a>
+  </div>
+</body>
+</html>

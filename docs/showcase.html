@@ -1,259 +1,158 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kotlin Backend Portfolio</title>
-  <style>
-    :root {
-      --bg: #0f1115;
-      --panel: #161a21;
-      --border: #232a35;
-      --text: #d6d7dc;
-      --muted: #8a919d;
-      --accent: #f59f54;
-      --accent-dim: #7a4a1a;
-      --green: #2ecc71;
-      --red: #e74c3c;
-      --blue: #3498db;
-      --purple: #9b59b6;
-      --yellow: #f1c40f;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
-      line-height: 1.6;
-    }
-
-    .wrap {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 48px 24px 72px;
-    }
-
-    .eyebrow {
-      display: inline-block;
-      font-size: 12px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--accent);
-      background: var(--accent-dim);
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 18px;
-    }
-
-    h1 {
-      font-size: 44px;
-      line-height: 1.2;
-      margin: 0 0 12px;
-      letter-spacing: -0.01em;
-    }
-
-    .sub {
-      color: var(--muted);
-      font-size: 16px;
-      margin-bottom: 36px;
-    }
-
-    .flow {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 36px;
-    }
-
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      transition: transform 0.18s ease, border-color 0.18s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-2px);
-      border-color: #313b4b;
-    }
-
-    .card h2 {
-      margin: 0 0 8px;
-      font-size: 18px;
-    }
-
-    .tag {
-      display: inline-block;
-      font-size: 12px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      margin: 0 4px 6px 0;
-    }
-
-    .tag.orange {
-      background: #3a2712;
-      color: #f8cb8c;
-      border: 1px solid #5a3b1f;
-    }
-
-    .tag.blue {
-      background: #0f2233;
-      color: #82bfdf;
-      border: 1px solid #1a3b54;
-    }
-
-    .tag.purple {
-      background: #1f1527;
-      color: #c49ae0;
-      border: 1px solid #3a243f;
-    }
-
-    .tag.green {
-      background: #0c2218;
-      color: #6cd9a7;
-      border: 1px solid #143d2b;
-    }
-
-    .tag.yellow {
-      background: #231f07;
-      color: #e8d67a;
-      border: 1px solid #3a3314;
-    }
-
-    .card p {
-      margin: 14px 0 12px;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .quote {
-      border-left: 3px solid var(--accent);
-      padding-left: 12px;
-      color: var(--muted);
-      font-size: 13px;
-      margin: 14px 0 18px;
-    }
-
-    .actions {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: #f5f6f8;
-      color: #0f1115;
-      padding: 8px 12px;
-      border-radius: 8px;
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 13px;
-    }
-
-    .btn.secondary {
-      background: #252a35;
-      color: #f3f4f6;
-      border: 1px solid #343b47;
-    }
-
-    .footer {
-      margin-top: 60px;
-      border-top: 1px solid var(--border);
-      padding-top: 22px;
-      color: var(--muted);
-      font-size: 13px;
-    }
-  </style>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kotlin Backend Workspace</title>
+<style>
+  :root{--bg:#f5f7fb;--paper:#ffffff;--ink:#101828;--muted:#667085;--line:#d0d5dd;--accent:#3182f6;--soft:rgba(49,130,246,.10)}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at top left,rgba(49,130,246,.08),transparent 28%),var(--bg);color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;line-height:1.55}
+  .wrap{max-width:1320px;margin:0 auto;padding:32px 28px 120px}
+  .hero{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+  .title{font-family:Georgia,"Times New Roman",serif;font-size:clamp(34px,4vw,58px);line-height:1.02;letter-spacing:-.04em;margin:0;color:#0f172a}
+  .subtitle{max-width:760px;margin:14px 0 0;color:var(--muted);font-size:15px}
+  .pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .pill{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#344054;font-size:12px;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .pill.accent{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700;box-shadow:0 8px 18px rgba(49,130,246,.22)}
+  .section{margin-top:22px;display:grid;gap:14px}
+  .section-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+  .section-head h2{font-family:Georgia,"Times New Roman",serif;margin:0;font-size:20px;letter-spacing:-.03em}
+  .section-head span{color:var(--muted);font-size:12px}
+  .project-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .project{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 12px 28px rgba(16,24,40,.08);display:grid;gap:14px}
+  .project h3{font-family:Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.03em;font-size:20px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px}
+  .tag{padding:6px 10px;border-radius:999px;background:#f0f7ff;border:1px solid #cde0ff;font-size:11px;color:#175cd3}
+  .tag.dark{background:#eff8ff;color:#175cd3;border-color:#b2ddff}
+  .copy{margin:0;color:#344054;font-size:13px}
+  .links{display:flex;gap:10px;flex-wrap:wrap}
+  .link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:12px;transition:transform .15s ease, box-shadow .15s ease}
+  .link.primary{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 8px 18px rgba(49,130,246,.22)}
+  .link.secondary{background:#fff;color:#175cd3}
+  .svg{width:100%;display:block}
+  .hero-panel{display:grid;gap:14px;width:100%;background:linear-gradient(180deg,#ffffff 0%,#f8fbff 100%);border:1px solid var(--line);border-radius:24px;padding:20px;box-shadow:0 16px 32px rgba(16,24,40,.08)}
+  .hero-panel .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#175cd3}
+  .dot{width:8px;height:8px;border-radius:999px;background:var(--accent);box-shadow:0 0 0 6px var(--soft)}
+  .stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .stat{padding:14px;border-radius:18px;background:#fff;border:1px solid #e4e7ec}
+  .stat strong{display:block;font-family:Georgia,"Times New Roman",serif;font-size:20px;letter-spacing:-.03em;color:#0f172a}
+  .stat span{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+  .hero-note{padding:14px;border-radius:18px;background:rgba(49,130,246,.08);border:1px solid rgba(49,130,246,.16);color:#334155;font-size:13px}
+  .guide{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px}
+  .guide-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 20px rgba(16,24,40,.05)}
+  .guide-card h3{margin:0 0 8px;font-size:13px;font-family:Georgia,"Times New Roman",serif}
+  .guide-card p{margin:0;color:var(--muted);font-size:13px}
+  .footer{margin-top:18px;display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--muted);font-size:12px}
+  .footer a{color:#175cd3;text-decoration:none;border-bottom:1px solid rgba(23,92,211,.22)}
+  @media (min-width:1440px){.wrap{max-width:1280px}.project,.guide-card{box-shadow:0 10px 24px rgba(16,24,40,.06)}}
+  @media (min-width:1025px){.pills{max-width:980px}}
+  @media (max-width:1024px){.project-grid,.guide{grid-template-columns:1fr 1fr}}
+  @media (max-width:768px){.hero,.project-grid,.guide{grid-template-columns:1fr}.wrap{padding:18px 18px 110px}}
+</style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="eyebrow">Portfolio Preview</div>
-    <h1>Kotlin Backend Playbook</h1>
-    <p class="sub">
-      결제 API, Kafka 비동기 처리, 운영 관측성까지 같은 선상에서 설계하고,
-      상태 전이/성능/가시성 각 기준을 문서와 코드로 증명한 포트폴리오입니다.
-      각 카드의 Dashboard 버튼에서 레포의 구조와 동작 화면을 바로 볼 수 있습니다.
-    </p>
+  <main class="wrap">
+    <header class="hero">
+      <div>
+        <h1 class="title">Kotlin Backend Workspace</h1>
+        <p class="subtitle">토스처럼 단정하고 빠르게 읽히는 작업 허브로 정리했습니다. 프로젝트를 고르고, 각 대시보드에서 무엇을 만들었는지와 어떤 스택과 트러블슈팅이 있었는지를 바로 이어서 보게 합니다.</p>
+        <div class="pills">
+          <a class="pill accent" href="../README.md">README</a>
+          <a class="pill" href="https://github.com/sugowslt/kotlin-backendgo-workspace" target="_blank" rel="noreferrer">Workspace GitHub</a>
+          <span class="pill">static HTML</span>
+          <span class="pill">local preview</span>
+        </div>
+      </div>
+      <div class="hero-panel">
+        <div class="eyebrow"><span class="dot"></span><span>workspace hub</span></div>
+        <div class="stat-grid">
+          <div class="stat"><strong>3</strong><span>project dashboards</span></div>
+          <div class="stat"><strong>4</strong><span>repos in the workspace</span></div>
+          <div class="stat"><strong>1</strong><span>shared README entry</span></div>
+        </div>
+        <div class="hero-note">메인에서는 선택만 빠르게, 각 대시보드에서는 구조와 이유를 깊게 읽게 만듭니다.</div>
+      </div>
+    </header>
 
-    <div class="flow">
-      <article class="card">
-        <h2>payment-core-api</h2>
-        <div>
-          <span class="tag orange">Spring Boot</span>
-          <span class="tag blue">Cursor</span>
-          <span class="tag green">테스트</span>
-        </div>
-        <p>
-          결제 생성/조회/승인/취소를 상태 전이 규칙으로 제한하고,
-          Offset vs Cursor 비교, soft-delete, 중복키 방어, traceId 응답까지
-          API 수준에서 통제하는 결제 코어입니다.
-        </p>
-        <div class="quote">
-          구현 범위: 상태 머신, DTO 검증, 소프트 삭제, 커서 페이지네이션, 컨트롤러/리포지토리 정리
-        </div>
-        <div class="actions">
-          <a class="btn" href="https://github.com/sugowslt/kotlin-payment-core-api" target="_blank">Repository</a>
-          <a class="btn secondary" href="../project1/viewer.html" target="_blank">Dashboard</a>
-          <a class="btn secondary" href="../project1/README.md" target="_blank">README</a>
-        </div>
-      </article>
+    <section class="section">
+      <div class="section-head"><h2>project index</h2><span>dashboard + GitHub</span></div>
+      <div class="project-grid">
+        <article class="project">
+          <svg class="svg" viewBox="0 0 520 170" role="img" aria-label="payment project card visual">
+            <rect x="16" y="18" width="488" height="134" rx="18" fill="none" stroke="#b39a7e" stroke-dasharray="6 6" />
+            <rect x="34" y="46" width="130" height="54" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <rect x="194" y="33" width="130" height="80" rx="16" fill="#ffeedc" stroke="#d8cab8" />
+            <rect x="354" y="46" width="130" height="54" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <text x="99" y="70" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">payment</text>
+            <text x="259" y="68" text-anchor="middle" font-size="18" fill="#1a130b" font-family="Georgia, serif">state</text>
+            <text x="419" y="70" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">trace</text>
+          </svg>
+          <div class="meta"><span class="tag">kotlin + spring boot</span><span class="tag">traceId</span><span class="tag">cursor</span></div>
+          <h3>payment-core-api</h3>
+          <p class="copy">결제 상태 전이와 추적 경계를 보여주는 대시보드입니다. 무엇을 만들었는지보다, 왜 그 경계를 좁혔는지가 먼저 보이게 구성했습니다.</p>
+          <div class="links">
+            <a class="link primary" href="project1-viewer.html">대시보드</a>
+            <a class="link secondary" href="https://github.com/sugowslt/kotlin-payment-core-api" target="_blank" rel="noreferrer">GitHub</a>
+          </div>
+        </article>
 
-      <article class="card">
-        <h2>order-settlement-async</h2>
-        <div>
-          <span class="tag purple">Kafka</span>
-          <span class="tag yellow">성능 측정</span>
-          <span class="tag blue">Redis</span>
-        </div>
-        <p>
-          주문/정산 흐름을 이벤트 기반으로 전환한 비동기 POC입니다.
-          로컬 인프라를 재현하고, 강제 실패/정상 케이스를 구분 검증한 뒤 Week2~4까지 부하/알림/드릴 기록을 문서로 남겼습니다.
-        </p>
-        <div class="quote">
-          구현 범위: Producer/Consumer 흐름, 환경설정 분리, 실패 시나리오 재현, Kafka metrics 로깅
-        </div>
-        <div class="actions">
-          <a class="btn" href="https://github.com/sugowslt/kotlin-order-settlement-async" target="_blank">Repository</a>
-          <a class="btn secondary" href="../project2/viewer.html" target="_blank">Dashboard</a>
-          <a class="btn secondary" href="../project2/README.md" target="_blank">README</a>
-        </div>
-      </article>
+        <article class="project">
+          <svg class="svg" viewBox="0 0 520 170" role="img" aria-label="async project card visual">
+            <rect x="16" y="18" width="488" height="134" rx="18" fill="none" stroke="#b39a7e" stroke-dasharray="6 6" />
+            <circle cx="92" cy="84" r="26" fill="#f8f1e5" stroke="#d8cab8" />
+            <circle cx="260" cy="84" r="32" fill="#ffeedc" stroke="#d8cab8" />
+            <circle cx="432" cy="84" r="26" fill="#f8f1e5" stroke="#d8cab8" />
+            <text x="92" y="90" text-anchor="middle" font-size="14" fill="#1a130b" font-family="Georgia, serif">api</text>
+            <text x="260" y="90" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">kafka</text>
+            <text x="432" y="90" text-anchor="middle" font-size="14" fill="#1a130b" font-family="Georgia, serif">consumer</text>
+            <line x1="120" y1="84" x2="226" y2="84" stroke="#3182f6" stroke-width="3" />
+            <line x1="294" y1="84" x2="406" y2="84" stroke="#3182f6" stroke-width="3" />
+          </svg>
+          <div class="meta"><span class="tag">kafka</span><span class="tag">redis</span><span class="tag">throughput</span></div>
+          <h3>order-settlement-async</h3>
+          <p class="copy">주문과 정산을 이벤트로 분리한 실험 대시보드입니다. 처리량, 직렬화 선택, 재현 가능한 부하 실험의 이유를 읽기 쉽게 정리했습니다.</p>
+          <div class="links">
+            <a class="link primary" href="project2-viewer.html">대시보드</a>
+            <a class="link secondary" href="https://github.com/sugowslt/kotlin-order-settlement-async" target="_blank" rel="noreferrer">GitHub</a>
+          </div>
+        </article>
 
-      <article class="card">
-        <h2>observability-lab</h2>
-        <div>
-          <span class="tag green">Prometheus</span>
-          <span class="tag yellow">Grafana</span>
-          <span class="tag blue">운영</span>
-        </div>
-        <p>
-          traceId 기반 추적, 구조화 로그, 메트릭 수집, alert 드릴,
-          정상 구간 false-positive 점검까지 운영 관측성 한 사이클을
-          실습 레벨에서 정리한 랩입니다.
-        </p>
-        <div class="quote">
-          구현 범위:TraceIdFilter, OpsEventController, 메트릭 포맷 전환, 드릴 자동화, 운영 리포트
-        </div>
-        <div class="actions">
-          <a class="btn" href="https://github.com/sugowslt/kotlin-backend-observability-lab" target="_blank">Repository</a>
-          <a class="btn secondary" href="../project3/viewer.html" target="_blank">Dashboard</a>
-          <a class="btn secondary" href="../project3/README.md" target="_blank">README</a>
-        </div>
-      </article>
-    </div>
+        <article class="project">
+          <svg class="svg" viewBox="0 0 520 170" role="img" aria-label="observability project card visual">
+            <rect x="16" y="18" width="488" height="134" rx="18" fill="none" stroke="#b39a7e" stroke-dasharray="6 6" />
+            <circle cx="118" cy="84" r="38" fill="none" stroke="#d8cab8" stroke-width="12" />
+            <circle cx="118" cy="84" r="38" fill="none" stroke="#3182f6" stroke-width="12" stroke-dasharray="152 88" transform="rotate(-90 118 84)" />
+            <rect x="228" y="50" width="126" height="66" rx="16" fill="#ffeedc" stroke="#d8cab8" />
+            <rect x="384" y="50" width="82" height="66" rx="16" fill="#f8f1e5" stroke="#d8cab8" />
+            <text x="291" y="80" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">TTD</text>
+            <text x="291" y="100" text-anchor="middle" font-size="12" fill="#6d6257">false positive</text>
+          </svg>
+          <div class="meta"><span class="tag">prometheus</span><span class="tag">grafana</span><span class="tag">drill</span></div>
+          <h3>backend-observability-lab</h3>
+          <p class="copy">운영 관측과 드릴 결과를 분리해 보여주는 대시보드입니다. 알림 품질, 해석 방식, 왜 그 방식이 필요한지를 중심에 둡니다.</p>
+          <div class="links">
+            <a class="link primary" href="project3-viewer.html">대시보드</a>
+            <a class="link secondary" href="https://github.com/sugowslt/kotlin-backend-observability-lab" target="_blank" rel="noreferrer">GitHub</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>what to read</h2><span>three project guides</span></div>
+      <div class="guide">
+        <div class="guide-card"><h3>프로젝트 소개</h3><p>무슨 프로젝트인지, 어떤 문제를 다뤘는지, 어떤 기준으로 좁혔는지 먼저 보여줍니다.</p></div>
+        <div class="guide-card"><h3>스택 / 과정</h3><p>쓴 스택과 구현 흐름은 숨기지 않고, 다만 장황한 설명 대신 구조와 결과로 읽히게 둡니다.</p></div>
+        <div class="guide-card"><h3>트러블슈팅 / 이유</h3><p>무엇이 막혔고 어떻게 풀었는지, 왜 그 방식이 낫다고 판단했는지까지 한 번에 보이게 합니다.</p></div>
+      </div>
+    </section>
 
     <div class="footer">
-      Built with Kotlin, Spring Boot, Kafka, Prometheus, Grafana.
+      <span>workspace repo: <a href="https://github.com/sugowslt/kotlin-backendgo-workspace" target="_blank" rel="noreferrer">GitHub</a></span>
+      <span><a href="../README.md">README</a></span>
     </div>
-  </div>
+  </main>
+
 </body>
 </html>

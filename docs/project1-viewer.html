@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>payment-core-api dashboard</title>
+<style>
+  :root{--bg:#f5f7fb;--paper:#ffffff;--ink:#101828;--muted:#667085;--line:#d0d5dd;--accent:#3182f6;--soft:rgba(49,130,246,.10)}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at top left,rgba(49,130,246,.08),transparent 28%),var(--bg);color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;line-height:1.55}
+  .wrap{max-width:1320px;margin:0 auto;padding:32px 28px 120px}
+  .hero{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+  .title{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:clamp(34px,4vw,58px);line-height:1.02;letter-spacing:-.04em;color:#0f172a}
+  .subtitle{margin:14px 0 0;max-width:760px;color:var(--muted);font-size:15px}
+  .pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .pill{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#344054;font-size:12px;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .pill.accent{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700;box-shadow:0 8px 18px rgba(49,130,246,.22)}
+  .section{margin-top:22px;display:grid;gap:14px}
+  .section-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+  .section-head h2{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:20px;letter-spacing:-.03em}
+  .section-head span{color:var(--muted);font-size:12px}
+  .lead-row{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
+  .card{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 12px 28px rgba(16,24,40,.08)}
+  .card h3{margin:0 0 10px;font-family:Georgia,"Times New Roman",serif;letter-spacing:-.03em}
+  .copy{margin:0;color:#344054;font-size:13px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px}
+  .tag{padding:6px 10px;border-radius:999px;background:#eff8ff;border:1px solid #cde0ff;font-size:11px;color:#175cd3}
+  .tag.dark{background:#191310;color:#f5ebe0;border-color:#3d2b21}
+  .linkrow{display:flex;gap:10px;flex-wrap:wrap}
+  .link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:12px}
+  .link.primary{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 8px 18px rgba(49,130,246,.22)}
+  .link.secondary{background:#fff;color:#175cd3}
+  .svg{width:100%;display:block}
+  .sheet{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .sheet-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 20px rgba(16,24,40,.05)}
+  .sheet-card h3{font-size:13px;margin:0 0 8px}
+  .sheet-card p,.sheet-card li{margin:0;color:var(--muted);font-size:13px}
+  .sheet-card ul{margin:0;padding-left:18px;display:grid;gap:6px}
+  .timeline{display:grid;gap:12px}
+  .step{display:grid;grid-template-columns:62px 1fr;gap:12px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 8px 20px rgba(16,24,40,.05)}
+  .num{width:62px;height:62px;border-radius:16px;background:#eff8ff;color:#175cd3;display:grid;place-items:center;font-family:Georgia,"Times New Roman",serif;font-size:22px}
+  .step h4{margin:0 0 6px;font-size:14px;font-family:Georgia,"Times New Roman",serif}
+  .step p{margin:0;color:var(--muted);font-size:13px}
+  .log{background:#0f172a;color:#e0e7ff;border:1px solid #1e293b;border-radius:16px;padding:16px;font-size:12px;white-space:pre-wrap}
+  .log .redact{color:#7fb3ff}
+  .table{width:100%;border-collapse:collapse;font-size:13px}
+  .table th,.table td{padding:12px 10px;border-bottom:1px solid #d9cbb8;text-align:left;vertical-align:top}
+  .table th{color:#101828}
+  .table td{color:#344054}
+  .footer{margin-top:18px;display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--muted);font-size:12px}
+  .footer a{color:#175cd3;text-decoration:none;border-bottom:1px solid rgba(23,92,211,.22)}
+  @media (min-width:1440px){.wrap{max-width:1280px}.hero,.lead-row,.sheet{gap:20px}}
+  @media (min-width:1025px){.hero .card{width:min(100%,540px)}.hero .subtitle{max-width:840px}}
+  @media (max-width:1024px){.lead-row,.sheet{grid-template-columns:1fr 1fr}}
+  @media (max-width:768px){.hero,.lead-row,.sheet{grid-template-columns:1fr}.wrap{padding:18px 18px 110px}}
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div>
+        <h1 class="title">payment-core-api</h1>
+        <p class="subtitle">결제는 넓게 열어두면 사고가 커집니다. 이 대시보드는 상태 전이, 추적 흐름, 조회 전략, 그리고 왜 이 방식이 안전했는지를 문서처럼 읽히게 정리했습니다.</p>
+        <div class="pills">
+          <a class="pill accent" href="../README.md">README</a>
+          <a class="pill" href="https://github.com/sugowslt/kotlin-payment-core-api" target="_blank" rel="noreferrer">GitHub</a>
+          <span class="pill">Spring Boot 4.0.3</span>
+          <span class="pill">Java 17</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>stack sheet</h3>
+        <div class="meta"><span class="tag">Kotlin 2.2.21</span><span class="tag">MockMvc</span><span class="tag">Cursor</span><span class="tag">traceId</span></div>
+        <p class="copy" style="margin-top:12px">상태 전이 규칙과 예외 흐름을 명시적으로 고정하고, 읽기 전략과 테스트를 같이 묶었습니다.</p>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="section-head"><h2>project snapshot</h2><span>what / stack / why</span></div>
+      <div class="sheet">
+        <div class="sheet-card">
+          <h3>무슨 프로젝트인가</h3>
+          <p>결제 생성, 승인, 취소를 하나의 도메인 규칙으로 묶은 API입니다. 대시보드 목적은 기능 소개보다 결제 경계를 어떻게 좁혔는지 보여주는 데 있습니다.</p>
+        </div>
+        <div class="sheet-card">
+          <h3>왜 이 방식인가</h3>
+          <p>상태가 넓게 열리면 운영이 어려워지고, 조회 방식이 흔들리면 설명도 흔들립니다. 그래서 상태 전이와 조회 전략을 동시에 정리했습니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>system map</h2><span>trace flow</span></div>
+      <div class="lead-row">
+        <div class="card">
+          <svg class="svg" viewBox="0 0 940 250" role="img" aria-label="결제 상태와 trace 흐름 다이어그램">
+            <rect x="18" y="24" width="904" height="206" rx="18" fill="none" stroke="#6d5c4a" stroke-width="1.5" stroke-dasharray="6 6" />
+            <rect x="42" y="72" width="138" height="68" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <rect x="208" y="72" width="160" height="68" rx="14" fill="#ffeedc" stroke="#d8cab8" />
+            <rect x="396" y="72" width="160" height="68" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <rect x="584" y="72" width="160" height="68" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <rect x="772" y="72" width="120" height="68" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <text x="111" y="104" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Client</text>
+            <text x="288" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">PaymentService</text>
+            <text x="476" y="100" text-anchor="middle" font-size="15" fill="#1a130b" font-family="Georgia, serif">TraceIdFilter</text>
+            <text x="664" y="100" text-anchor="middle" font-size="15" fill="#1a130b" font-family="Georgia, serif">ExceptionHandler</text>
+            <text x="832" y="100" text-anchor="middle" font-size="14" fill="#1a130b" font-family="Georgia, serif">Repository</text>
+            <line x1="180" y1="106" x2="208" y2="106" stroke="#3182f6" stroke-width="3" />
+            <line x1="368" y1="106" x2="396" y2="106" stroke="#3182f6" stroke-width="3" />
+            <line x1="556" y1="106" x2="584" y2="106" stroke="#3182f6" stroke-width="3" />
+            <line x1="744" y1="106" x2="772" y2="106" stroke="#3182f6" stroke-width="3" />
+          </svg>
+        </div>
+        <div class="timeline">
+          <div class="step"><div class="num">1</div><div><h4>경계 정의</h4><p>클라이언트 요청을 받아 상태 전이 규칙을 먼저 통과시킨 뒤 다음 단계로 넘깁니다.</p></div></div>
+          <div class="step"><div class="num">2</div><div><h4>추적 고정</h4><p>TraceIdFilter가 응답과 로그를 묶어서, 운영 시 원인을 잃지 않게 합니다.</p></div></div>
+          <div class="step"><div class="num">3</div><div><h4>예외 정리</h4><p>ExceptionHandler에서 409와 404를 일관된 형태로 정리해, 읽는 사람의 판단 비용을 낮춥니다.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>workflow notes</h2><span>implementation path</span></div>
+      <div class="sheet">
+        <div class="sheet-card"><h3>프로세스</h3><ul><li>상태 전이 규칙을 먼저 고정</li><li>조회 경로를 Cursor 중심으로 정리</li><li>추적 ID를 앞단 필터에서 주입</li><li>예외 메시지를 응답 계층에서 정리</li></ul></div>
+        <div class="sheet-card"><h3>스택</h3><ul><li>Kotlin 2.2.21 / Spring Boot 4.0.3 / Java 17</li><li>MockMvc 기반 테스트</li><li>traceId 헤더와 로그 연동</li><li>결제 도메인 단일 책임 구조</li></ul></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>troubleshooting</h2><span>what broke / how fixed</span></div>
+      <div class="lead-row">
+        <div class="log">[redacted] 2026-07-09 10:41:12
+WARN  traceId=8f2a... approve conflict
+WARN  traceId=8f2a... 409 returned from handler
+INFO  상태 전이 규칙 재검토
+INFO  중복 승인 차단 확인
+<span class="redact">[redacted] payment-id, user-id, payment-amount</span></div>
+        <div class="sheet-card">
+          <h3>문제 상황</h3>
+          <p>승인 요청이 짧은 시간에 두 번 들어오면 같은 결제가 이중 승인으로 이어질 수 있었습니다. 겉으로는 409 하나였지만, 실제로는 요청 경합과 상태 전이의 충돌이 함께 섞인 문제였습니다.</p>
+          <h3 style="margin-top:14px">원인 확인</h3>
+          <p>로그만 보면 예외 핸들러 문제가 먼저 보였지만, 실제 원인은 상태 전이가 허용하지 않아야 할 경로를 지나가던 데 있었습니다. traceId를 따라가 보니 응답은 정상처럼 보이는데 내부 전이는 이미 충돌 상태였습니다.</p>
+          <h3 style="margin-top:14px">왜 이렇게 풀었나</h3>
+          <p>예외 메시지만 수정하면 같은 상태 충돌은 다시 반복됩니다. 그래서 상태 전이 규칙을 먼저 잠그고, traceId로 요청 흐름을 고정하고, 예외 응답은 그 결과만 정리하는 순서로 바꿨습니다. 이 방식이 운영 때도 원인과 결과를 분리해서 보여줍니다.</p>
+        </div>
+      </div>
+      <div class="sheet" style="margin-top:6px">
+        <div class="sheet-card"><h3>적용한 수정</h3><ul><li>승인 가능 상태를 명시적으로 제한</li><li>동일 결제 중복 요청을 상태 레벨에서 차단</li><li>409 응답과 내부 전이 로그를 같은 traceId로 묶음</li></ul></div>
+        <div class="sheet-card"><h3>실무 판단</h3><p>이슈를 API 에러로만 보면 안 되고, 도메인 규칙의 실패로 봐야 재발 방지가 됩니다. 그래서 예외 처리보다 상태 제어를 먼저 고쳤습니다.</p></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>repo health scorecard</h2><span>repo summary</span></div>
+      <div class="card">
+        <table class="table" aria-label="payment repository health scorecard">
+          <thead><tr><th>기준</th><th>현재 상태</th><th>근거</th></tr></thead>
+          <tbody>
+            <tr><td>상태 관리</td><td>안정</td><td>생성/승인/취소가 하나의 흐름으로 제한됨</td></tr>
+            <tr><td>조회 전략</td><td>명확</td><td>Cursor를 선택한 이유와 실패 방어가 문서화됨</td></tr>
+            <tr><td>추적성</td><td>완료</td><td>traceId를 응답과 로그에 함께 남김</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>decision log</h2><span>why this way</span></div>
+      <div class="sheet">
+        <div class="sheet-card"><h3>왜 Cursor인가</h3><p>대용량 조회에서 offset보다 경계가 명확해, 설명과 유지보수가 동시에 쉬워졌습니다.</p></div>
+        <div class="sheet-card"><h3>왜 상태를 좁혔나</h3><p>결제는 넓게 열수록 오히려 사고가 커져서, 전이를 좁히는 편이 더 안전했습니다.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="footer">
+    <span><a href="https://github.com/sugowslt/kotlin-payment-core-api" target="_blank" rel="noreferrer">GitHub</a></span>
+    <a class="pill accent" href="../README.md">README</a>
+  </div>
+</body>
+</html>

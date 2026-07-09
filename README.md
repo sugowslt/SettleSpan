@@ -15,6 +15,12 @@ payment-core-api → order-settlement-async → observability-lab
 
 각 레포 루트에 `viewer.html`을 넣어뒀어요. clone만 해도 브라우저에서 바로 열면 됩니다.
 
+workspace 전체를 볼 때는 아래처럼 실행하면 됩니다.
+
+```bash
+npm run dev
+```
+
 ```bash
 git clone git@github.com:sugowslt/kotlin-payment-core-api.git
 open kotlin-payment-core-api/viewer.html

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>backend-observability-lab dashboard</title>
+<style>
+  :root{--bg:#f5f7fb;--paper:#ffffff;--ink:#101828;--muted:#667085;--line:#d0d5dd;--accent:#3182f6;--soft:rgba(49,130,246,.10)}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at top left,rgba(49,130,246,.08),transparent 28%),var(--bg);color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;line-height:1.55}
+  .wrap{max-width:1320px;margin:0 auto;padding:32px 28px 120px}
+  .hero{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+  .title{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:clamp(34px,4vw,58px);line-height:1.02;letter-spacing:-.04em;color:#0f172a}
+  .subtitle{margin:14px 0 0;max-width:760px;color:var(--muted);font-size:15px}
+  .pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .pill{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#344054;font-size:12px;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .pill.accent{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700;box-shadow:0 8px 18px rgba(49,130,246,.22)}
+  .section{margin-top:22px;display:grid;gap:14px}
+  .section-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+  .section-head h2{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:20px;letter-spacing:-.03em}
+  .section-head span{color:var(--muted);font-size:12px}
+  .board{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .card{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 12px 28px rgba(16,24,40,.08)}
+  .card h3{margin:0 0 10px;font-family:Georgia,"Times New Roman",serif;letter-spacing:-.03em}
+  .copy{margin:0;color:#344054;font-size:13px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px}
+  .tag{padding:6px 10px;border-radius:999px;background:#eff8ff;border:1px solid #cde0ff;font-size:11px;color:#175cd3}
+  .tag.dark{background:#eff8ff;color:#175cd3;border-color:#b2ddff}
+  .linkrow{display:flex;gap:10px;flex-wrap:wrap}
+  .link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:12px}
+  .link.primary{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 8px 18px rgba(49,130,246,.22)}
+  .link.secondary{background:#fff;color:#175cd3}
+  .svg{width:100%;display:block}
+  .stack{display:grid;gap:16px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .metric{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 20px rgba(16,24,40,.05)}
+  .metric h3{font-size:13px;margin:0 0 8px}
+  .metric p{margin:0;color:var(--muted);font-size:13px}
+  .log{background:#0f172a;color:#e0e7ff;border:1px solid #1e293b;border-radius:16px;padding:16px;font-size:12px;white-space:pre-wrap}
+  .log .redact{color:#7fb3ff}
+  .table{width:100%;border-collapse:collapse;font-size:13px}
+  .table th,.table td{padding:12px 10px;border-bottom:1px solid #d9cbb8;text-align:left;vertical-align:top}
+  .table th{color:#101828}
+  .table td{color:#344054}
+  .steps{display:grid;gap:12px}
+  .step{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 8px 20px rgba(16,24,40,.05)}
+  .step b{display:block;font-family:Georgia,"Times New Roman",serif;margin-bottom:6px}
+  .step p{margin:0;color:var(--muted);font-size:13px}
+  .footer{margin-top:18px;display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--muted);font-size:12px}
+  .footer a{color:#175cd3;text-decoration:none;border-bottom:1px solid rgba(23,92,211,.22)}
+  @media (min-width:1440px){.wrap{max-width:1280px}.hero,.board,.metric-row{gap:20px}}
+  @media (min-width:1025px){.hero .card{width:min(100%,560px)}.hero .subtitle{max-width:840px}}
+  @media (max-width:1024px){.board,.metric-row{grid-template-columns:1fr 1fr}}
+  @media (max-width:768px){.hero,.board,.metric-row{grid-template-columns:1fr}.wrap{padding:18px 18px 110px}}
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div>
+        <h1 class="title">backend-observability-lab</h1>
+        <p class="subtitle">이 페이지는 관측 결과보다 해석을 먼저 보이게 만든 컨트롤룸입니다. 드릴과 정상 트래픽을 나누고, 알림이 왜 울렸는지, 어떤 보고서로 남겼는지, 그 방식을 왜 선택했는지 순서대로 읽게 구성했습니다.</p>
+        <div class="pills">
+          <a class="pill accent" href="../README.md">README</a>
+          <a class="pill" href="https://github.com/sugowslt/kotlin-backend-observability-lab" target="_blank" rel="noreferrer">GitHub</a>
+          <span class="pill">Prometheus</span>
+          <span class="pill">Grafana</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>stack sheet</h3>
+        <div class="meta"><span class="tag">Spring Boot</span><span class="tag">Actuator</span><span class="tag">PromQL</span><span class="tag">Drill report</span></div>
+        <p class="copy" style="margin-top:12px">label separation, query normalization, retention policy를 같이 정리했습니다.</p>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="section-head"><h2>incident playbook</h2><span>start here</span></div>
+      <div class="board">
+        <div class="log">[redacted] 2026-07-09 09:17:42
+WARN  traceId=b391... alarm fired during drill
+WARN  traceId=b391... traffic_type=drill
+INFO  정상 트래픽과 드릴 라벨 분리
+INFO  baseline recovery / cooldown 반영
+<span class="redact">[redacted] alert-name, endpoint, payload</span></div>
+        <div class="stack">
+          <div class="card"><h3>문제 상황</h3><p class="copy">드릴 실행 중에도 알림이 울려 실제 장애처럼 보였고, 처음에는 무엇이 진짜 문제인지 판단하기 어려웠습니다. 알림 자체는 정상처럼 보였지만 운영자는 오탐인지 즉시 알 수 없었습니다.</p></div>
+          <div class="card"><h3>원인 확인</h3><p class="copy">쿼리에서 드릴 트래픽과 정상 트래픽이 같은 라벨로 읽히고 있었습니다. alert-name만 보면 구분이 안 돼서, 같은 숫자가 서로 다른 의미로 해석되는 구조였습니다.</p></div>
+        </div>
+      </div>
+      <div class="lead-row" style="margin-top:6px">
+        <div class="card"><h3>왜 이렇게 풀었나</h3><p class="copy">알림을 억지로 늦추는 방식은 근본 해결이 아닙니다. 먼저 traffic_type으로 데이터를 분리하고, baseline recovery와 cooldown을 붙여서 운영자가 같은 숫자를 봐도 같은 결론을 내리게 만드는 쪽이 맞았습니다.</p></div>
+        <div class="card"><h3>적용한 수정</h3><p class="copy">드릴 라벨 분리, 쿼리 정규화, 보고서 보존 기준을 함께 정리해 false positive를 줄였습니다. 이제는 알림이 울려도 어떤 상황인지 먼저 읽히도록 바꿨습니다.</p></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>system map</h2><span>trace path</span></div>
+      <div class="board">
+        <div class="card">
+          <svg class="svg" viewBox="0 0 920 240" role="img" aria-label="관측 경계와 trace 흐름 다이어그램">
+            <rect x="18" y="24" width="884" height="192" rx="18" fill="none" stroke="#6d5c4a" stroke-width="1.5" stroke-dasharray="6 6" />
+            <rect x="42" y="76" width="170" height="58" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <rect x="250" y="76" width="170" height="58" rx="14" fill="#ffeedc" stroke="#d8cab8" />
+            <rect x="468" y="76" width="170" height="58" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <rect x="686" y="76" width="170" height="58" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
+            <text x="127" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Spring Boot</text>
+            <text x="127" y="121" text-anchor="middle" font-size="12" fill="#6d6257">Actuator / traceId</text>
+            <text x="335" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Prometheus</text>
+            <text x="335" y="121" text-anchor="middle" font-size="12" fill="#6d6257">scrape / rules</text>
+            <text x="553" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Grafana</text>
+            <text x="553" y="121" text-anchor="middle" font-size="12" fill="#6d6257">panel / alert</text>
+            <text x="771" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Drill Report</text>
+            <text x="771" y="121" text-anchor="middle" font-size="12" fill="#6d6257">TTD / false positive</text>
+            <line x1="212" y1="105" x2="250" y2="105" stroke="#3182f6" stroke-width="3" />
+            <line x1="420" y1="105" x2="468" y2="105" stroke="#3182f6" stroke-width="3" />
+            <line x1="638" y1="105" x2="686" y2="105" stroke="#3182f6" stroke-width="3" />
+          </svg>
+        </div>
+        <div class="stack">
+          <div class="card"><h3>정렬 전 / 후</h3><p class="copy">전에는 정상 트래픽과 드릴 트래픽이 같은 숫자로 보였습니다. 후에는 traffic_type과 baseline recovery로 해석을 분리했습니다.</p></div>
+          <div class="card"><h3>설계 이유</h3><p class="copy">빠른 탐지보다 해석 가능한 지표가 더 중요해서, 라벨과 쿼리부터 정리했습니다.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>observability panel</h2><span>TTD / error budget</span></div>
+      <div class="board">
+        <div class="card">
+          <svg class="svg" viewBox="0 0 920 250" role="img" aria-label="demo TTD chart">
+            <text x="44" y="24" font-size="12" fill="#6d6257">TTD demo sec</text>
+            <line x1="48" y1="210" x2="846" y2="210" stroke="#4c4338" />
+            <line x1="48" y1="38" x2="48" y2="210" stroke="#4c4338" />
+            <polyline points="48,182 190,168 332,162 474,86 616,140 758,164 846,116" fill="none" stroke="#3182f6" stroke-width="3" />
+            <text x="706" y="92" font-size="12" fill="#6d6257">TTD demo</text>
+            <text x="706" y="116" font-size="12" fill="#6d6257">false positive demo</text>
+          </svg>
+        </div>
+        <div class="stack">
+          <div class="metric"><h3>demo 1.84s / 3.34s</h3><p>숫자는 데모로 표기하고, 드릴 결과는 원 레포 문서에 연결했습니다.</p></div>
+          <div class="metric"><h3>error budget ring demo</h3><p>쿨다운과 회복 구간을 먼저 보이게 해서, 알림이 왜 눌리는지 읽기 쉽게 했습니다.</p></div>
+        </div>
+      </div>
+      <div class="metric-row">
+        <div class="metric"><h3>추적성</h3><p>X-Trace-Id와 traffic_type을 분리해 원인 경로를 잃지 않게 했습니다.</p></div>
+        <div class="metric"><h3>알림 품질</h3><p>false positive를 줄이도록 규칙과 라벨을 조정했습니다.</p></div>
+        <div class="metric"><h3>운영 해석</h3><p>baseline recovery와 cooldown을 반영해 숫자 해석을 안정화했습니다.</p></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>repo health scorecard</h2><span>repo summary</span></div>
+      <div class="card">
+        <table class="table" aria-label="observability repository health scorecard">
+          <thead><tr><th>기준</th><th>현재 상태</th><th>근거</th></tr></thead>
+          <tbody>
+            <tr><td>추적성</td><td>안정</td><td>X-Trace-Id와 traffic_type을 분리함</td></tr>
+            <tr><td>알림 품질</td><td>개선됨</td><td>false positive를 줄이도록 조정함</td></tr>
+            <tr><td>운영 해석</td><td>유지</td><td>baseline recovery와 cooldown을 반영함</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>decision log</h2><span>why this way</span></div>
+      <div class="metric-row">
+        <div class="metric"><h3>라벨을 분리한 이유</h3><p>운영 트래픽과 드릴 트래픽을 같은 숫자로 읽으면 해석이 흐려져서, 먼저 분리했습니다.</p></div>
+        <div class="metric"><h3>쿼리를 바꾼 이유</h3><p>p95와 summary 기준을 정리해, 보는 사람마다 같은 결론을 얻도록 했습니다.</p></div>
+        <div class="metric"><h3>보고서를 남긴 이유</h3><p>알림-대응-개선의 순서를 문서로 남겨야 재현성과 운영 성숙도가 같이 올라갔습니다.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="footer">
+    <span><a href="https://github.com/sugowslt/kotlin-backend-observability-lab" target="_blank" rel="noreferrer">GitHub</a></span>
+    <a class="pill accent" href="../README.md">README</a>
+  </div>
+</body>
+</html>

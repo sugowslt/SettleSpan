@@ -1,0 +1,8 @@
+{
+  "name": "kotlin-backendgo-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "node server.js docs/showcase.html",
+    "start": "node server.js docs/showcase.html"
+  }
+}
