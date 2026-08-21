@@ -7,6 +7,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          submodules: false
-      - run: git submodule status --recursive
-      - run: test -f README.md && test -f .gitmodules
+          submodules: recursive
+      - name: Verify submodule checkout
+        run: git submodule status --recursive
+      - name: Verify workspace files
+        run: test -f README.md && test -f .gitmodules
+      - name: Verify showcase routes
+        run: npm run verify
