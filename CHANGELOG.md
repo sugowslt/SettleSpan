@@ -8,8 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- 평가 엔트리포인트 규칙 문서 추가
 - 공개 README 정리
 
 ### Changed
-- 랜딩 가이드 요약 정리
+- 통합 clone 절차와 공개 프로젝트 링크 정리
