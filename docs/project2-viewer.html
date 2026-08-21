@@ -59,44 +59,44 @@
     <header class="hero">
       <div>
         <h1 class="title">order-settlement-async</h1>
-        <p class="subtitle">이 페이지는 비동기 실험 노트에 가깝게 구성했습니다. 주문과 정산을 Kafka로 분리해 병목을 줄였고, 처리량 실험과 트러블슈팅 기록이 어떤 과정을 거쳐 나왔는지 보이도록 했습니다.</p>
+        <p class="subtitle">주문 이벤트를 Kafka로 전달하고 Consumer가 MySQL 정산 원장을 만드는 비동기 처리 프로젝트입니다. 메시지 순서, 중복 방지, 재시도와 DLT 격리 기준을 한 흐름으로 확인할 수 있습니다.</p>
         <div class="pills">
           <a class="pill accent" href="../README.md">README</a>
           <a class="pill" href="https://github.com/sugowslt/kotlin-order-settlement-async" target="_blank" rel="noreferrer">GitHub</a>
           <span class="pill">Kafka</span>
-          <span class="pill">Redis</span>
+          <span class="pill">Retry + DLT</span>
         </div>
       </div>
       <div class="card">
         <h3>stack sheet</h3>
         <div class="meta"><span class="tag">Kotlin 2.2.21</span><span class="tag">Spring Boot 4.0.3</span><span class="tag">MySQL</span><span class="tag">Docker Compose</span></div>
-        <p class="copy" style="margin-top:12px">주문 API, producer, broker, consumer를 분리해 실험 가능성을 높였습니다.</p>
+        <p class="copy" style="margin-top:12px">Producer 멱등성과 DB 유니크 제약을 함께 사용해 전송과 저장 단계의 중복을 각각 방어합니다.</p>
       </div>
     </header>
 
     <section class="section">
-      <div class="section-head"><h2>observability panel</h2><span>first signal</span></div>
+      <div class="section-head"><h2>local verification</h2><span>2026-08-21</span></div>
       <div class="board">
         <div class="card">
-          <svg class="svg" viewBox="0 0 920 250" role="img" aria-label="demo throughput chart">
-            <text x="44" y="24" font-size="12" fill="#6d6257">throughput demo</text>
+          <svg class="svg" viewBox="0 0 920 250" role="img" aria-label="비동기 정산 검증 흐름">
+            <text x="44" y="24" font-size="12" fill="#6d6257">verified event path</text>
             <line x1="48" y1="210" x2="846" y2="210" stroke="#4c4338" />
             <line x1="48" y1="38" x2="48" y2="210" stroke="#4c4338" />
             <polyline points="48,178 190,160 332,140 474,124 616,108 758,90 846,84" fill="none" stroke="#3182f6" stroke-width="3" />
             <polyline points="48,206 190,206 332,206 474,206 616,206 758,206 846,206" fill="none" stroke="#7b6a58" stroke-width="2.5" />
-            <text x="720" y="92" font-size="12" fill="#6d6257">throughput demo</text>
-            <text x="720" y="116" font-size="12" fill="#6d6257">error count demo</text>
+            <text x="720" y="92" font-size="12" fill="#6d6257">normal → COMPLETED</text>
+            <text x="720" y="116" font-size="12" fill="#6d6257">forced fail → DLT</text>
           </svg>
         </div>
         <div class="stack">
-          <div class="metric"><h3>demo 1800 RPS</h3><p>최대 부하 구간을 문서화용 데모로 표기했습니다.</p></div>
-          <div class="metric"><h3>error budget ring demo</h3><p>버퍼와 재시도 비용이 커지기 전, 허용 구간을 먼저 보이게 했습니다.</p></div>
+          <div class="metric"><h3>13 tests passed</h3><p>실패 0 · 오류 0 · skipped 0으로 전체 테스트를 확인했습니다.</p></div>
+          <div class="metric"><h3>3 partitions</h3><p>원본 토픽과 DLT의 파티션 수를 같게 유지해 실패 이벤트의 파티션을 보존합니다.</p></div>
         </div>
       </div>
       <div class="metric-row">
-        <div class="metric"><h3>처리량</h3><p>많이 보내는 것보다 꾸준히 재현되는 것을 우선했습니다.</p></div>
-        <div class="metric"><h3>직렬화</h3><p>String payload와 수동 파싱으로 가독성과 복구성을 확보했습니다.</p></div>
-        <div class="metric"><h3>추적성</h3><p>traceId로 producer와 consumer를 하나의 문맥으로 묶었습니다.</p></div>
+        <div class="metric"><h3>정상 처리</h3><p>API 202 응답 뒤 Consumer가 MySQL 원장을 COMPLETED로 저장했습니다.</p></div>
+        <div class="metric"><h3>중복 처리</h3><p>같은 멱등키 재요청 뒤에도 원장 행과 최초 데이터가 한 건으로 유지됐습니다.</p></div>
+        <div class="metric"><h3>실패 격리</h3><p>강제 실패 이벤트는 재시도 후 DLT로 이동했고 정산 원장은 생성되지 않았습니다.</p></div>
       </div>
     </section>
 
@@ -111,17 +111,17 @@
             <rect x="498" y="76" width="160" height="58" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
             <rect x="708" y="76" width="150" height="58" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
             <text x="119" y="104" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Order API</text>
-            <text x="347" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Producer</text>
-            <text x="578" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Kafka</text>
-            <text x="783" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Consumer</text>
+            <text x="347" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Kafka Producer</text>
+            <text x="578" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Kafka / DLT</text>
+            <text x="783" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Consumer / MySQL</text>
             <line x1="194" y1="105" x2="262" y2="105" stroke="#3182f6" stroke-width="3" />
             <line x1="432" y1="105" x2="498" y2="105" stroke="#3182f6" stroke-width="3" />
             <line x1="658" y1="105" x2="708" y2="105" stroke="#3182f6" stroke-width="3" />
           </svg>
         </div>
         <div class="stack">
-          <div class="card"><h3>무슨 과정인가</h3><p class="copy">주문 요청을 이벤트로 바꾸고, 소비자가 다시 읽는 구조입니다. 중간에 broker가 들어가면서 결합도를 낮췄습니다.</p></div>
-          <div class="card"><h3>왜 이 구조인가</h3><p class="copy">동기 처리의 병목보다 재현 가능한 이벤트 흐름이 작업 설명에 더 적합했습니다.</p></div>
+          <div class="card"><h3>처리 과정</h3><p class="copy">API는 202를 반환하고 `order:{orderId}` 키로 이벤트를 발행합니다. Consumer가 처리에 성공하면 MySQL 정산 원장을 생성합니다.</p></div>
+          <div class="card"><h3>실패 과정</h3><p class="copy">Consumer 예외는 지수 백오프로 재시도하고, 한도를 넘으면 같은 파티션 번호의 DLT로 이동합니다.</p></div>
         </div>
       </div>
     </section>
@@ -129,22 +129,20 @@
     <section class="section">
       <div class="section-head"><h2>troubleshooting</h2><span>what broke / how fixed</span></div>
       <div class="board">
-        <div class="log">[redacted] 2026-07-09 11:12:09
-WARN  traceId=aa31... consumer lag increase
-WARN  traceId=aa31... payload parsed by string mapper
-INFO  직렬화 경로 단순화
-INFO  재시도 경로 고정
-INFO  pacing 스크립트로 재현성 확보
-<span class="redact">[redacted] order-id, settlement-id, customer-id</span></div>
+        <div class="log">Consumer processing failed
+exception rethrown to DefaultErrorHandler
+retry with exponential backoff
+recover to order-created.v1-dlt
+INFO  failed settlement row not created</div>
         <div class="steps">
-          <div class="step"><b>1. 문제 상황</b><p>주문과 정산이 분리된 뒤 lag가 쌓이기 시작했는데, 처음에는 Kafka 자체 문제처럼 보였습니다. 하지만 소비자 로그를 보면 특정 payload만 반복적으로 실패하고 있었습니다.</p></div>
-          <div class="step"><b>2. 원인 확인</b><p>원인은 복잡한 직렬화 구조와 비정형 payload였습니다. 재시도될수록 메시지 형태가 흐려져서, 어디서 깨지는지 확인하는 데 시간이 오래 걸렸습니다.</p></div>
-          <div class="step"><b>3. 왜 이렇게 풀었나</b><p>문제를 빨리 숨기는 serializer보다, 읽히는 문자열 payload와 고정 pacing이 더 중요했습니다. 이 방식이면 실패 지점과 재현 조건을 동시에 기록할 수 있기 때문입니다.</p></div>
+          <div class="step"><b>1. 문제 상황</b><p>Consumer가 처리 예외를 내부에서 삼키면 listener 호출이 정상 종료된 것으로 보여 offset이 커밋되고 재시도와 DLT가 동작하지 않습니다.</p></div>
+          <div class="step"><b>2. 원인 확인</b><p>실패를 기록한 뒤 반환하는 코드가 Spring Kafka의 error handler까지 예외를 전달하지 않는 것이 원인이었습니다.</p></div>
+          <div class="step"><b>3. 왜 이렇게 풀었나</b><p>Consumer가 예외를 다시 던지고 재시도·복구 정책은 error handler에 맡겨야 offset과 DLT 처리를 프레임워크 경계에서 일관되게 제어할 수 있습니다.</p></div>
         </div>
       </div>
       <div class="sheet" style="margin-top:6px">
-        <div class="sheet-card"><h3>적용한 수정</h3><ul><li>String payload를 기준 형태로 통일</li><li>재시도 조건과 부하 패턴을 pacing으로 고정</li><li>consumer lag와 payload 오류를 분리해 관찰</li></ul></div>
-        <div class="sheet-card"><h3>실무 판단</h3><p>처음부터 복잡한 메시지 구조를 쓰면 실험보다 해석이 어려워집니다. 이 프로젝트는 성능 수치보다 재현성과 설명 가능성을 먼저 잡는 게 맞았습니다.</p></div>
+        <div class="sheet-card"><h3>적용한 수정</h3><ul><li>Consumer 예외를 다시 던지도록 변경</li><li>지수 백오프와 DLT recoverer 구성</li><li>원본 토픽과 DLT를 각각 3개 파티션으로 통일</li></ul></div>
+        <div class="sheet-card"><h3>최종 방어선</h3><p>애플리케이션 조회만으로 동시 중복을 막을 수 없으므로 eventId·idempotencyKey·orderId DB 유니크 제약을 유지합니다.</p></div>
       </div>
     </section>
 
@@ -154,9 +152,9 @@ INFO  pacing 스크립트로 재현성 확보
         <table class="table" aria-label="event repository health scorecard">
           <thead><tr><th>기준</th><th>현재 상태</th><th>근거</th></tr></thead>
           <tbody>
-            <tr><td>처리량</td><td>안정</td><td>demo 1800 RPS까지 error 0.00%</td></tr>
-            <tr><td>직렬화</td><td>단순</td><td>String payload와 수동 파싱으로 유지</td></tr>
-            <tr><td>추적성</td><td>완료</td><td>traceId가 producer와 consumer를 잇음</td></tr>
+            <tr><td>정상 정산</td><td>검증 완료</td><td>Kafka 이벤트 처리 후 MySQL 원장 COMPLETED 확인</td></tr>
+            <tr><td>중복 방지</td><td>검증 완료</td><td>같은 멱등키 요청에도 원장 한 건 유지</td></tr>
+            <tr><td>실패 격리</td><td>검증 완료</td><td>재시도 후 DLT 이동, 실패 원장 미생성 확인</td></tr>
           </tbody>
         </table>
       </div>
@@ -165,9 +163,9 @@ INFO  pacing 스크립트로 재현성 확보
     <section class="section">
       <div class="section-head"><h2>decision log</h2><span>why this way</span></div>
       <div class="metric-row">
-        <div class="metric"><h3>문자열로 시작한 이유</h3><p>초기 단계에서는 복잡한 serializer보다 재현성과 로그 가독성이 더 중요했습니다.</p></div>
-        <div class="metric"><h3>pacing을 쓴 이유</h3><p>무한 전송보다 재현 가능한 부하를 고정해야 숫자를 다시 검증할 수 있었습니다.</p></div>
-        <div class="metric"><h3>traceId를 유지한 이유</h3><p>이벤트 경계가 생기면 원인 추적이 끊기므로 발행과 소비를 같은 문맥으로 묶었습니다.</p></div>
+        <div class="metric"><h3>두 단계 멱등성</h3><p>Producer 설정은 중복 전송 가능성을 줄이고 DB 유니크 제약은 중복 원장 생성을 최종 차단합니다.</p></div>
+        <div class="metric"><h3>파티션 수를 맞춘 이유</h3><p>DLT recoverer가 원본 파티션 번호를 유지하므로 DLT에도 같은 수의 파티션이 필요합니다.</p></div>
+        <div class="metric"><h3>traceId를 유지한 이유</h3><p>HTTP 요청과 Kafka 발행·소비 로그를 같은 문맥으로 추적하기 위해 헤더와 payload에 함께 전달합니다.</p></div>
       </div>
     </section>
   </main>
