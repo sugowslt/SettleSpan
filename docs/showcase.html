@@ -56,7 +56,7 @@
     <header class="hero">
       <div>
         <h1 class="title">Kotlin Backend Workspace</h1>
-        <p class="subtitle">토스처럼 단정하고 빠르게 읽히는 작업 허브로 정리했습니다. 프로젝트를 고르고, 각 대시보드에서 무엇을 만들었는지와 어떤 스택과 트러블슈팅이 있었는지를 바로 이어서 보게 합니다.</p>
+        <p class="subtitle">처음 보는 사람도 세 프로젝트의 역할과 연결 지점을 빠르게 파악할 수 있는 작업 허브입니다. 각 대시보드에서 구현 범위, 실행 흐름, 실제 검증 결과를 이어서 확인할 수 있습니다.</p>
         <div class="pills">
           <a class="pill accent" href="../README.md">README</a>
           <a class="pill" href="https://github.com/sugowslt/kotlin-backendgo-workspace" target="_blank" rel="noreferrer">Workspace GitHub</a>
@@ -71,7 +71,7 @@
           <div class="stat"><strong>4</strong><span>repos in the workspace</span></div>
           <div class="stat"><strong>1</strong><span>shared README entry</span></div>
         </div>
-        <div class="hero-note">메인에서는 선택만 빠르게, 각 대시보드에서는 구조와 이유를 깊게 읽게 만듭니다.</div>
+        <div class="hero-note">결제 처리에서 비동기 정산과 운영 관측까지, 각 저장소의 책임을 분리해 확인할 수 있습니다.</div>
       </div>
     </header>
 
@@ -88,9 +88,9 @@
             <text x="259" y="68" text-anchor="middle" font-size="18" fill="#1a130b" font-family="Georgia, serif">state</text>
             <text x="419" y="70" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">trace</text>
           </svg>
-          <div class="meta"><span class="tag">kotlin + spring boot</span><span class="tag">traceId</span><span class="tag">cursor</span></div>
+          <div class="meta"><span class="tag">idempotency</span><span class="tag">mysql + redis</span><span class="tag">outbox</span></div>
           <h3>payment-core-api</h3>
-          <p class="copy">결제 상태 전이와 추적 경계를 보여주는 대시보드입니다. 무엇을 만들었는지보다, 왜 그 경계를 좁혔는지가 먼저 보이게 구성했습니다.</p>
+          <p class="copy">승인·취소 멱등성, DB 잠금, 정산 원장과 로컬 아웃박스를 중심으로 결제 처리 경계를 보여줍니다. 현재 전체 테스트 75개가 통과합니다.</p>
           <div class="links">
             <a class="link primary" href="project1-viewer.html">대시보드</a>
             <a class="link secondary" href="https://github.com/sugowslt/kotlin-payment-core-api" target="_blank" rel="noreferrer">GitHub</a>
@@ -109,9 +109,9 @@
             <line x1="120" y1="84" x2="226" y2="84" stroke="#3182f6" stroke-width="3" />
             <line x1="294" y1="84" x2="406" y2="84" stroke="#3182f6" stroke-width="3" />
           </svg>
-          <div class="meta"><span class="tag">kafka</span><span class="tag">redis</span><span class="tag">throughput</span></div>
+          <div class="meta"><span class="tag">kafka</span><span class="tag">mysql</span><span class="tag">retry + dlt</span></div>
           <h3>order-settlement-async</h3>
-          <p class="copy">주문과 정산을 이벤트로 분리한 실험 대시보드입니다. 처리량, 직렬화 선택, 재현 가능한 부하 실험의 이유를 읽기 쉽게 정리했습니다.</p>
+          <p class="copy">주문 이벤트를 Kafka로 전달하고 MySQL 정산 원장을 생성합니다. DB 유니크 제약으로 중복을 막고, 재시도 초과 이벤트를 DLT로 격리합니다. 현재 전체 테스트 13개가 통과합니다.</p>
           <div class="links">
             <a class="link primary" href="project2-viewer.html">대시보드</a>
             <a class="link secondary" href="https://github.com/sugowslt/kotlin-order-settlement-async" target="_blank" rel="noreferrer">GitHub</a>
@@ -128,9 +128,9 @@
             <text x="291" y="80" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">TTD</text>
             <text x="291" y="100" text-anchor="middle" font-size="12" fill="#6d6257">false positive</text>
           </svg>
-          <div class="meta"><span class="tag">prometheus</span><span class="tag">grafana</span><span class="tag">drill</span></div>
+          <div class="meta"><span class="tag">prometheus</span><span class="tag">grafana</span><span class="tag">histogram p95</span></div>
           <h3>backend-observability-lab</h3>
-          <p class="copy">운영 관측과 드릴 결과를 분리해 보여주는 대시보드입니다. 알림 품질, 해석 방식, 왜 그 방식이 필요한지를 중심에 둡니다.</p>
+          <p class="copy">정상·드릴 트래픽을 분리하고 Prometheus rule과 Grafana 대시보드를 자동 구성합니다. 정상 요청 100건의 false positive가 0건이었고 전체 테스트 7개가 통과했습니다.</p>
           <div class="links">
             <a class="link primary" href="project3-viewer.html">대시보드</a>
             <a class="link secondary" href="https://github.com/sugowslt/kotlin-backend-observability-lab" target="_blank" rel="noreferrer">GitHub</a>

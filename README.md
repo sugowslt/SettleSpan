@@ -1,6 +1,6 @@
 # Kotlin 백엔드 시리즈
 
-결제 API, Kafka 이벤트, 운영 관측까지 한 흐름으로 정리한 개인 사이드 프로젝트입니다.
+결제 API, Kafka 기반 비동기 정산, 운영 관측을 각각 구현하고 한곳에서 살펴볼 수 있게 묶은 개인 학습 프로젝트입니다.
 
 ## 빠른 감각
 
@@ -13,7 +13,7 @@ payment-core-api → order-settlement-async → observability-lab
 
 ## viewer
 
-각 레포 루트에 `viewer.html`을 넣어뒀어요. clone만 해도 브라우저에서 바로 열면 됩니다.
+각 저장소 루트에 `viewer.html`이 있어 clone 후 브라우저에서 바로 열 수 있습니다.
 
 workspace 전체를 볼 때는 아래처럼 실행하면 됩니다.
 
@@ -37,13 +37,23 @@ open kotlin-backend-observability-lab/viewer.html
 ## 프로젝트
 
 ### payment-core-api
-결제 생성/조회/승인/취소 API. 상태 전이 규칙으로 invalid 상태 이동을 막고, Offset vs Cursor 조회를 비교했어요. traceId 추적도 들어가 있고, 테스트 코드도 있습니다. 로컬에서 `./gradlew bootRun`으로 실행합니다.
+결제 생성·조회·승인·부분 취소 API입니다. DB 행 잠금과 멱등키를 최종 기준으로 승인·취소 중복 처리를 막고, Redis는 동시 진입을 빠르게 차단하는 보조 계층으로 사용합니다. 승인 성공 시 정산 원장과 로컬 아웃박스 이벤트를 같은 트랜잭션에 기록합니다.
 
 ### order-settlement-async
-주문 이벤트를 Kafka로 발행/소비하는 비동기 처리 프로젝트. MySQL, Redis, Kafka까지 docker-compose로 로컬 인프라를 재현했어요. throughput 반복 측정 기록이 있고, `docker compose up`으로 실행합니다.
+주문 이벤트를 `202 Accepted`로 받고 Kafka에 발행한 뒤 Consumer가 MySQL 정산 원장을 만드는 프로젝트입니다. Kafka producer 멱등성, DB 유니크 제약, 재시도와 DLT 격리로 중복·실패 경계를 나눴습니다.
 
 ### observability-lab
-Spring Actuator + Prometheus + Grafana 운영 파이프라인. alert 드릴, false positive 점검, TTD 기록까지 있습니다. 로컬에서 `docker compose up`으로 대시보드를 띄울 수 있습니다.
+Spring Actuator 지표를 Prometheus로 수집하고 Grafana 대시보드로 확인하는 프로젝트입니다. 정상·드릴 트래픽을 라벨로 분리하고 histogram 기반 p95, alert rule, 자동 프로비저닝을 구성했습니다.
+
+## 최근 검증 결과
+
+2026-08-21 로컬에서 다음 범위를 다시 확인했습니다.
+
+- payment-core-api: Gradle 테스트 75개 통과, Vue/Vite production build 성공, Compose MySQL·Redis 환경에서 같은 승인 키 재요청 `200`과 다른 키 재요청 `409` 확인
+- order-settlement-async: Gradle 테스트 13개 통과, MySQL·Kafka 환경에서 정상 정산·중복 방지·재시도 후 DLT 이동 확인
+- backend-observability-lab: Gradle 테스트 7개 통과, Prometheus rule 3개와 Grafana 자동 프로비저닝 확인, 정상 요청 100건 동안 false positive 0건 확인
+
+수치는 해당 날짜의 로컬 검증 결과이며 운영 환경 성능을 의미하지 않습니다.
 
 ## 실행 방법
 
