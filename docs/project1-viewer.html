@@ -60,7 +60,7 @@
     <header class="hero">
       <div>
         <h1 class="title">payment-core-api</h1>
-        <p class="subtitle">결제는 넓게 열어두면 사고가 커집니다. 이 대시보드는 상태 전이, 추적 흐름, 조회 전략, 그리고 왜 이 방식이 안전했는지를 문서처럼 읽히게 정리했습니다.</p>
+        <p class="subtitle">결제 생성부터 승인·부분 취소까지 상태 전이를 제한하고, 멱등키와 DB 잠금으로 중복 처리를 제어한 API입니다. 정산 원장과 로컬 아웃박스까지 한 트랜잭션 경계에서 확인할 수 있습니다.</p>
         <div class="pills">
           <a class="pill accent" href="../README.md">README</a>
           <a class="pill" href="https://github.com/sugowslt/kotlin-payment-core-api" target="_blank" rel="noreferrer">GitHub</a>
@@ -70,8 +70,8 @@
       </div>
       <div class="card">
         <h3>stack sheet</h3>
-        <div class="meta"><span class="tag">Kotlin 2.2.21</span><span class="tag">MockMvc</span><span class="tag">Cursor</span><span class="tag">traceId</span></div>
-        <p class="copy" style="margin-top:12px">상태 전이 규칙과 예외 흐름을 명시적으로 고정하고, 읽기 전략과 테스트를 같이 묶었습니다.</p>
+        <div class="meta"><span class="tag">Kotlin 2.2.21</span><span class="tag">MySQL 8</span><span class="tag">Redis</span><span class="tag">Flyway</span></div>
+        <p class="copy" style="margin-top:12px">DB를 최종 일관성 기준으로 두고 Redis를 동시 진입 차단용 보조 계층으로 사용합니다.</p>
       </div>
     </header>
 
@@ -80,11 +80,11 @@
       <div class="sheet">
         <div class="sheet-card">
           <h3>무슨 프로젝트인가</h3>
-          <p>결제 생성, 승인, 취소를 하나의 도메인 규칙으로 묶은 API입니다. 대시보드 목적은 기능 소개보다 결제 경계를 어떻게 좁혔는지 보여주는 데 있습니다.</p>
+          <p>결제 생성·조회·승인·부분 취소를 제공하고, 승인 성공 시 정산 원장과 아웃박스 이벤트를 함께 기록하는 API입니다.</p>
         </div>
         <div class="sheet-card">
           <h3>왜 이 방식인가</h3>
-          <p>상태가 넓게 열리면 운영이 어려워지고, 조회 방식이 흔들리면 설명도 흔들립니다. 그래서 상태 전이와 조회 전략을 동시에 정리했습니다.</p>
+          <p>외부 호출이나 Redis만으로 중복을 판단하지 않고, 결제 행 잠금과 저장된 멱등키를 최종 기준으로 삼아 재시도와 동시 요청을 구분했습니다.</p>
         </div>
       </div>
     </section>
@@ -101,10 +101,10 @@
             <rect x="584" y="72" width="160" height="68" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
             <rect x="772" y="72" width="120" height="68" rx="14" fill="#f8f1e5" stroke="#d8cab8" />
             <text x="111" y="104" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">Client</text>
-            <text x="288" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">PaymentService</text>
-            <text x="476" y="100" text-anchor="middle" font-size="15" fill="#1a130b" font-family="Georgia, serif">TraceIdFilter</text>
-            <text x="664" y="100" text-anchor="middle" font-size="15" fill="#1a130b" font-family="Georgia, serif">ExceptionHandler</text>
-            <text x="832" y="100" text-anchor="middle" font-size="14" fill="#1a130b" font-family="Georgia, serif">Repository</text>
+            <text x="288" y="100" text-anchor="middle" font-size="16" fill="#1a130b" font-family="Georgia, serif">TraceIdFilter</text>
+            <text x="476" y="100" text-anchor="middle" font-size="15" fill="#1a130b" font-family="Georgia, serif">PaymentService</text>
+            <text x="664" y="100" text-anchor="middle" font-size="15" fill="#1a130b" font-family="Georgia, serif">PaymentGateway</text>
+            <text x="832" y="100" text-anchor="middle" font-size="14" fill="#1a130b" font-family="Georgia, serif">MySQL / Redis</text>
             <line x1="180" y1="106" x2="208" y2="106" stroke="#3182f6" stroke-width="3" />
             <line x1="368" y1="106" x2="396" y2="106" stroke="#3182f6" stroke-width="3" />
             <line x1="556" y1="106" x2="584" y2="106" stroke="#3182f6" stroke-width="3" />
@@ -112,9 +112,9 @@
           </svg>
         </div>
         <div class="timeline">
-          <div class="step"><div class="num">1</div><div><h4>경계 정의</h4><p>클라이언트 요청을 받아 상태 전이 규칙을 먼저 통과시킨 뒤 다음 단계로 넘깁니다.</p></div></div>
-          <div class="step"><div class="num">2</div><div><h4>추적 고정</h4><p>TraceIdFilter가 응답과 로그를 묶어서, 운영 시 원인을 잃지 않게 합니다.</p></div></div>
-          <div class="step"><div class="num">3</div><div><h4>예외 정리</h4><p>ExceptionHandler에서 409와 404를 일관된 형태로 정리해, 읽는 사람의 판단 비용을 낮춥니다.</p></div></div>
+          <div class="step"><div class="num">1</div><div><h4>요청 식별</h4><p>승인과 취소 요청에 Idempotency-Key를 필수로 받아 재시도 여부를 식별합니다.</p></div></div>
+          <div class="step"><div class="num">2</div><div><h4>동시성 제어</h4><p>Redis로 중복 진입을 빠르게 거절하고, DB 비관적 잠금과 저장된 키로 최종 일관성을 보장합니다.</p></div></div>
+          <div class="step"><div class="num">3</div><div><h4>원자적 기록</h4><p>Gateway 성공 뒤 결제 상태, 정산 스냅샷, 아웃박스 이벤트를 같은 트랜잭션에 저장합니다.</p></div></div>
         </div>
       </div>
     </section>
@@ -122,32 +122,31 @@
     <section class="section">
       <div class="section-head"><h2>workflow notes</h2><span>implementation path</span></div>
       <div class="sheet">
-        <div class="sheet-card"><h3>프로세스</h3><ul><li>상태 전이 규칙을 먼저 고정</li><li>조회 경로를 Cursor 중심으로 정리</li><li>추적 ID를 앞단 필터에서 주입</li><li>예외 메시지를 응답 계층에서 정리</li></ul></div>
-        <div class="sheet-card"><h3>스택</h3><ul><li>Kotlin 2.2.21 / Spring Boot 4.0.3 / Java 17</li><li>MockMvc 기반 테스트</li><li>traceId 헤더와 로그 연동</li><li>결제 도메인 단일 책임 구조</li></ul></div>
+        <div class="sheet-card"><h3>프로세스</h3><ul><li>상태와 멱등키 검증</li><li>Redis guard와 DB 행 잠금 적용</li><li>PaymentGateway 경계에서 승인·취소 처리</li><li>정산 원장과 아웃박스 이벤트 저장</li></ul></div>
+        <div class="sheet-card"><h3>검증 스택</h3><ul><li>Kotlin 2.2.21 / Spring Boot 4.0.3 / Java 17</li><li>JUnit 5·MockK·MockMvc</li><li>H2 전체 테스트와 MySQL Compose 실행 검증</li><li>Vue 3·Vite 운영 대시보드</li></ul></div>
       </div>
     </section>
 
     <section class="section">
       <div class="section-head"><h2>troubleshooting</h2><span>what broke / how fixed</span></div>
       <div class="lead-row">
-        <div class="log">[redacted] 2026-07-09 10:41:12
-WARN  traceId=8f2a... approve conflict
-WARN  traceId=8f2a... 409 returned from handler
-INFO  상태 전이 규칙 재검토
-INFO  중복 승인 차단 확인
-<span class="redact">[redacted] payment-id, user-id, payment-amount</span></div>
+        <div class="log">compileTestKotlin FAILED
+Unresolved reference: existsByIdempotencyKey
+The boolean literal does not conform to the expected type Unit
+INFO  repository mock 계약 확인
+INFO  전체 테스트 75개 통과</div>
         <div class="sheet-card">
           <h3>문제 상황</h3>
-          <p>승인 요청이 짧은 시간에 두 번 들어오면 같은 결제가 이중 승인으로 이어질 수 있었습니다. 겉으로는 409 하나였지만, 실제로는 요청 경합과 상태 전이의 충돌이 함께 섞인 문제였습니다.</p>
+          <p>승인 멱등키 구현 후 `compileTestKotlin`에서 repository 메서드를 찾지 못해 전체 테스트가 실행되기 전에 컴파일이 실패했습니다.</p>
           <h3 style="margin-top:14px">원인 확인</h3>
-          <p>로그만 보면 예외 핸들러 문제가 먼저 보였지만, 실제 원인은 상태 전이가 허용하지 않아야 할 경로를 지나가던 데 있었습니다. traceId를 따라가 보니 응답은 정상처럼 보이는데 내부 전이는 이미 충돌 상태였습니다.</p>
+          <p>운영 repository는 soft-delete 조건을 포함한 `existsByIdempotencyKeyAndDeletedFalse`로 변경됐지만 테스트 mock은 이전 메서드명을 계속 사용하고 있었습니다.</p>
           <h3 style="margin-top:14px">왜 이렇게 풀었나</h3>
-          <p>예외 메시지만 수정하면 같은 상태 충돌은 다시 반복됩니다. 그래서 상태 전이 규칙을 먼저 잠그고, traceId로 요청 흐름을 고정하고, 예외 응답은 그 결과만 정리하는 순서로 바꿨습니다. 이 방식이 운영 때도 원인과 결과를 분리해서 보여줍니다.</p>
+          <p>운영 코드에 호환용 메서드를 되살리면 soft-delete 규칙이 이중화됩니다. 테스트 mock을 현재 repository 계약에 맞춰 실제 운영 경계를 그대로 검증하도록 수정했습니다.</p>
         </div>
       </div>
       <div class="sheet" style="margin-top:6px">
-        <div class="sheet-card"><h3>적용한 수정</h3><ul><li>승인 가능 상태를 명시적으로 제한</li><li>동일 결제 중복 요청을 상태 레벨에서 차단</li><li>409 응답과 내부 전이 로그를 같은 traceId로 묶음</li></ul></div>
-        <div class="sheet-card"><h3>실무 판단</h3><p>이슈를 API 에러로만 보면 안 되고, 도메인 규칙의 실패로 봐야 재발 방지가 됩니다. 그래서 예외 처리보다 상태 제어를 먼저 고쳤습니다.</p></div>
+        <div class="sheet-card"><h3>적용한 수정</h3><ul><li>MockK stub을 현재 repository 메서드명에 맞춤</li><li>결제 조회 mock도 soft-delete 조건으로 통일</li><li>컴파일을 포함한 전체 테스트 75개 재실행</li></ul></div>
+        <div class="sheet-card"><h3>선택 기준</h3><p>테스트 편의를 위해 운영 계약을 약화시키지 않고, 테스트가 현재 계약을 따라가게 하는 방법을 선택했습니다.</p></div>
       </div>
     </section>
 
@@ -157,9 +156,9 @@ INFO  중복 승인 차단 확인
         <table class="table" aria-label="payment repository health scorecard">
           <thead><tr><th>기준</th><th>현재 상태</th><th>근거</th></tr></thead>
           <tbody>
-            <tr><td>상태 관리</td><td>안정</td><td>생성/승인/취소가 하나의 흐름으로 제한됨</td></tr>
-            <tr><td>조회 전략</td><td>명확</td><td>Cursor를 선택한 이유와 실패 방어가 문서화됨</td></tr>
-            <tr><td>추적성</td><td>완료</td><td>traceId를 응답과 로그에 함께 남김</td></tr>
+            <tr><td>멱등성</td><td>검증 완료</td><td>같은 승인 키 200, 다른 키 409 응답 확인</td></tr>
+            <tr><td>트랜잭션</td><td>검증 완료</td><td>승인 상태·정산 원장·아웃박스 이벤트 저장 확인</td></tr>
+            <tr><td>자동화 검증</td><td>75 tests</td><td>실패 0 · 오류 0 · skipped 0</td></tr>
           </tbody>
         </table>
       </div>
@@ -168,8 +167,8 @@ INFO  중복 승인 차단 확인
     <section class="section">
       <div class="section-head"><h2>decision log</h2><span>why this way</span></div>
       <div class="sheet">
-        <div class="sheet-card"><h3>왜 Cursor인가</h3><p>대용량 조회에서 offset보다 경계가 명확해, 설명과 유지보수가 동시에 쉬워졌습니다.</p></div>
-        <div class="sheet-card"><h3>왜 상태를 좁혔나</h3><p>결제는 넓게 열수록 오히려 사고가 커져서, 전이를 좁히는 편이 더 안전했습니다.</p></div>
+        <div class="sheet-card"><h3>왜 DB가 최종 기준인가</h3><p>Redis 장애나 TTL 만료와 무관하게 결제 행 잠금과 저장된 멱등키가 중복 승인을 막아야 하기 때문입니다.</p></div>
+        <div class="sheet-card"><h3>왜 Redis를 함께 쓰나</h3><p>같은 요청이 동시에 들어올 때 DB 잠금까지 대기하기 전에 빠르게 중복 진입을 차단하기 위해서입니다.</p></div>
       </div>
     </section>
   </main>
