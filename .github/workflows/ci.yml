@@ -9,23 +9,8 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Create read-only app token
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ vars.APP_CLIENT_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: |
-            kotlin-backendgo-workspace
-            kotlin-payment-core-api
-            kotlin-order-settlement-async
-            kotlin-backend-observability-lab
-            workspace-meta
-          permission-contents: read
       - uses: actions/checkout@v5
         with:
-          token: ${{ steps.app-token.outputs.token }}
           submodules: recursive
           persist-credentials: false
       - name: Verify submodule checkout
