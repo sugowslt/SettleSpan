@@ -17,5 +17,5 @@ jobs:
         run: git submodule status --recursive
       - name: Verify workspace files
         run: test -f README.md && test -f .gitmodules
-      - name: Verify showcase routes
+      - name: Verify settlement CLI and showcase routes
         run: npm run verify

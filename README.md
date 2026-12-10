@@ -2,14 +2,14 @@
 
 결제 API, Kafka 기반 비동기 정산, 운영 관측을 각각 구현하고 한곳에서 살펴볼 수 있게 묶은 개인 학습 프로젝트입니다.
 
-## 빠른 감각
+## 승인 정산 대사
 
 ```
-payment-core-api → order-settlement-async → observability-lab
-   결제/상태전이      이벤트 기반 처리          운영 관측/드릴
+payment-core-api → Kafka → order-settlement-async
+   승인·기대 원장                실제 정산 원장
 ```
 
-세부 구현은 각 프로젝트 README로, 구조는 아래 viewer로 바로 확인할 수 있습니다.
+두 서비스에서 `approval-settlement` 프로필을 켜면 KRW 승인 이벤트가 실제 정산 원장에 반영됩니다. 운영자는 한국 시간 기준일을 지정해 대사하고, 누락된 결제만 재처리할 수 있습니다. 운영 관측 프로젝트는 Prometheus와 Grafana로 장애 드릴을 수행하는 독립 예제입니다. [정산 대사 운영 안내서](docs/approval-settlement.md)
 
 ## viewer
 
@@ -38,6 +38,8 @@ Spring Actuator 지표를 Prometheus로 수집하고 Grafana 대시보드로 확
 
 ## 최근 검증 결과
 
+2026-12-10에는 Kafka 3.7.1과 MySQL 8.0.44에서 정상 승인, 소비 지연, 누락 건 복구, 반복 재처리, 금액 불일치 검출을 확인했습니다. 로컬 운영 리허설에서 누락 한 건만 재처리해 건수와 gross·net 차이가 모두 0이 됐습니다. `npm run verify`는 CLI 테스트 8개와 쇼케이스 경로 4개를 확인합니다.
+
 2026-08-22 로컬에서 다음 범위를 다시 확인했습니다.
 
 - payment-core-api: Gradle 테스트 75개 통과, Vite 8 production build 성공, npm audit 취약점 0건
@@ -50,4 +52,4 @@ MySQL·Kafka·Prometheus·Grafana를 포함한 Docker 통합 검증 결과는 �
 
 ## 실행 방법
 
-각 레포 README의 실행 섹션을 참조하세요.
+통합 실행은 [정산 대사 운영 안내서](docs/approval-settlement.md)를, 개별 실행은 각 프로젝트 README를 참조하세요.
