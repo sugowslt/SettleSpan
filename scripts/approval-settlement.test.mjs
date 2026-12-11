@@ -17,6 +17,8 @@ const payment = (paymentId, fields = {}) => ({
   settlementAmount: '97.50',
   ...fields,
 });
+const adjustment = (cancellationId, grossAmount, settlementAmount) =>
+  payment('1', { cancellationId, grossAmount, settlementAmount });
 
 test('matched approvals give zero difference with distinct gross and net totals', () => {
   const row = payment('1', { grossAmount: '9007199254740999.99', settlementAmount: '9007199254740990.99' });
@@ -65,6 +67,23 @@ test('duplicate API rows fail the report instead of hiding extra amounts', () =>
   assert.throws(() => reconcile(date, [], [payment('1'), payment('1')], 300, requestedAtEpochMs), /duplicate/);
 });
 
+test('adjustments reconcile by cancellation ID with distinct signed gross and net totals', () => {
+  const first = adjustment('21', '-3000.00', '-2910.00');
+  const second = adjustment('22', '-2000.00', '-1940.00');
+  const missing = reconcile(date, [first, second], [first], 0, requestedAtEpochMs, 'cancellationId');
+  assert.deepEqual(missing.expected, { count: 2, grossAmount: '-5000.00', settlementAmount: '-4850.00' });
+  assert.deepEqual(missing.actual, { count: 1, grossAmount: '-3000.00', settlementAmount: '-2910.00' });
+  assert.deepEqual(missing.differences.map(({ cancellationId, paymentId, status }) => [cancellationId, paymentId, status]),
+    [['22', '1', 'MISSING']]);
+  const replayed = reconcile(date, [first, second], [second, first], 0, requestedAtEpochMs, 'cancellationId');
+  assert.deepEqual(replayed.expectedMinusActual, { count: 0, grossAmount: '0.00', settlementAmount: '0.00' });
+  assert.equal(replayed.counts.MATCHED, 2);
+  assert.throws(() => reconcile(date, [first], [first, first], 0, requestedAtEpochMs, 'cancellationId'), /duplicate/);
+  const wrongPayment = reconcile(date, [first], [{ ...first, paymentId: '2' }], 0, requestedAtEpochMs, 'cancellationId');
+  assert.equal(wrongPayment.counts.PAYMENT_MISMATCH, 1);
+  assert.equal(wrongPayment.differences[0].actualPaymentId, '2');
+});
+
 test('report CLI distinguishes matching ledgers, actionable differences and invalid input', async () => {
   const cli = fileURLToPath(new URL('./approval-settlement.mjs', import.meta.url));
   const row = payment('1');
@@ -107,6 +126,48 @@ test('report CLI distinguishes matching ledgers, actionable differences and inva
       assert.match(error.stderr, /valid business date/);
       return true;
     });
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test('CLI reports a missing adjustment and replays only that cancellation ID', async () => {
+  const cli = fileURLToPath(new URL('./approval-settlement.mjs', import.meta.url));
+  const rows = [adjustment('21', '-3000.00', '-2910.00'), adjustment('22', '-2000.00', '-1940.00')];
+  let actual = [rows[0]];
+  const requests = [];
+  const server = createServer((request, response) => {
+    response.setHeader('Content-Type', 'application/json');
+    requests.push(`${request.method} ${request.url}`);
+    if (request.url === `/api/v1/internal/approval-settlements/adjustments?date=${date}`) {
+      response.end(JSON.stringify(rows));
+    } else if (request.url === `/api/v1/approval-settlements/adjustments?date=${date}`) {
+      response.end(JSON.stringify(actual));
+    } else if (request.method === 'POST' && request.url === '/api/v1/internal/approval-settlements/adjustments/22/replay') {
+      actual = rows;
+      response.writeHead(202).end(JSON.stringify({ status: 'PUBLISHED' }));
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const env = { ...process.env, PAYMENT_API_URL: url, SETTLEMENT_API_URL: url };
+  const run = (...args) => promisify(execFile)(process.execPath, [cli, ...args], { env, timeout: 15000 });
+  try {
+    await assert.rejects(run('report-adjustments', date, '0'), error => {
+      assert.equal(error.code, 2);
+      assert.equal(JSON.parse(error.stdout).differences[0].cancellationId, '22');
+      return true;
+    });
+    const replay = await run('replay-adjustment', '22');
+    assert.deepEqual(JSON.parse(replay.stdout), { cancellationId: '22', status: 'PUBLISHED' });
+    const matching = await run('report-adjustments', date, '0');
+    assert.deepEqual(JSON.parse(matching.stdout).differences, []);
+    assert.deepEqual(requests.filter(request => request.startsWith('POST ')), [
+      'POST /api/v1/internal/approval-settlements/adjustments/22/replay',
+    ]);
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }

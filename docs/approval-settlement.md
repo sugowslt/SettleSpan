@@ -1,6 +1,6 @@
 # 로컬 승인 정산 대사
 
-결제 서비스는 승인할 때 기대 원장과 아웃박스를 기록합니다. 정산 서비스는 `payment-approval-settlement.v1`을 소비해 별도 DB에 실제 원장을 기록합니다. 대사일은 `Asia/Seoul` 기준 승인 요청일입니다. `report`는 KRW 승인 건의 gross 금액과 net 정산 금액을 각각 비교합니다. 취소는 이 절차의 범위 밖입니다.
+결제 서비스는 승인할 때 기대 원장과 아웃박스를 기록합니다. 정산 서비스는 `payment-approval-settlement.v1`을 소비해 별도 DB에 실제 원장을 기록합니다. 대사일은 `Asia/Seoul` 기준 승인 요청일입니다. `report`는 KRW 승인 건의 gross 금액과 net 정산 금액을 각각 비교합니다. 부분 취소 조정은 `report-adjustments`에서 취소일 기준으로 조회합니다.
 
 ## 실행
 
@@ -109,3 +109,63 @@ Show-SettlementReport $date
   ```
 
   `AMOUNT_MISMATCH`에서 기대 net 97.00과 실제 net 90.00을 확인합니다. 정상 이벤트를 `replay`한 뒤에도 실제 net은 90.00으로 유지됩니다. 이 단계에는 새 테스트 결제만 사용합니다.
+
+## 다음 날 부분 취소 조정 확인
+
+취소 API가 성공하면 결제 서비스는 취소 이력, 취소 ID별 기대 조정, 아웃박스를 같은 트랜잭션에서 기록합니다. 정산 서비스가 `payment-cancellation-settlement.v1`을 수신하면 별도 원장에 조정을 기록합니다. 날짜는 취소가 성공한 시각을 `Asia/Seoul`로 변환해 정합니다. 승인과 취소는 서로 다른 토픽에서 소비하므로 조정이 먼저 도착할 수 있습니다. 정산 서비스는 도착한 조정을 보관하고, 아직 조회되지 않는 승인은 승인일 대사에 남깁니다.
+
+이 프로젝트는 승인 시 저장한 요율과 소수점 둘째 자리 `HALF_UP`을 취소에도 적용합니다. 이번 취소의 net 조정액은 취소 전까지의 누적 취소 net에서 이번 취소를 포함한 누적 취소 net을 뺀 값입니다. 기본 요율 300bp에서 10,000원 승인 후 3,000원을 취소하면 취소일 gross는 -3,000.00원, net은 -2,910.00원입니다. 이 방식은 프로젝트의 정산 선택입니다. 기능 도입 전에 끝난 취소는 소급 생성하지 않으며, 승인 스냅샷이 없는 이전 결제는 취소 이력만 기록합니다.
+
+새 Compose 프로젝트 이름과 별도의 결제 DB 파일로 시작합니다. 위 예제의 Compose 명령에는 `-p`로 전용 프로젝트 이름을 지정하고, 결제 API 설정의 `DB_URL`에는 이 실행 전용 H2 파일 경로를 지정합니다. 결제 게이트웨이는 `local`을 사용합니다. 서울 시간 D일에 저장소 루트에서 아래 명령을 실행합니다.
+
+```powershell
+$api = 'http://127.0.0.1:8080/api/v1'
+$key = [guid]::NewGuid().ToString()
+$payment = Invoke-RestMethod -Method Post -Uri "$api/payments" -ContentType 'application/json' -Body (
+    @{ orderId = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); idempotencyKey = $key; amount = 10000.00; method = 'CARD' } |
+        ConvertTo-Json -Compress
+)
+Invoke-RestMethod -Method Post -Uri "$api/payments/$($payment.id)/approve" -Headers @{ 'Idempotency-Key' = $key }
+$approvalDate = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(9)).ToString('yyyy-MM-dd')
+node scripts/approval-settlement.mjs report $approvalDate 0
+```
+
+D+1일에 같은 결제 ID로 3,000원을 취소합니다. 첫 번째 취소만 확인한 뒤 두 번째 취소를 실행합니다.
+
+```powershell
+$cancelDate = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(9)).ToString('yyyy-MM-dd')
+$cancelUri = "$api/payments/$($payment.id)/cancel"
+$firstKey = [guid]::NewGuid().ToString()
+Invoke-RestMethod -Method Post -Uri $cancelUri -ContentType 'application/json' `
+    -Headers @{ 'Idempotency-Key' = $firstKey } -Body '{"cancelAmount":3000.00}'
+node scripts/approval-settlement.mjs report-adjustments $cancelDate 0
+
+Invoke-RestMethod -Method Post -Uri $cancelUri -ContentType 'application/json' `
+    -Headers @{ 'Idempotency-Key' = [guid]::NewGuid().ToString() } -Body '{"cancelAmount":2000.00}'
+node scripts/approval-settlement.mjs report-adjustments $cancelDate 0
+node scripts/approval-settlement.mjs report $approvalDate 0
+```
+
+아웃박스 발행과 정산 원장 반영이 끝나면 기대값과 실제값은 다음과 같습니다. 각 보고서의 `expectedMinusActual`은 건수, gross, net이 모두 0입니다.
+
+| 조회 | 건수 | gross 합계 | net 합계 |
+| --- | ---: | ---: | ---: |
+| D일 승인 | 1 | 10,000.00 | 9,700.00 |
+| D+1일 취소 조정, 첫 취소 반영 후 | 1 | -3,000.00 | -2,910.00 |
+| D+1일 취소 조정, 두 번째 취소 반영 후 | 2 | -5,000.00 | -4,850.00 |
+
+같은 취소 키로 API를 다시 호출하면 새 조정이 생기지 않습니다. 조정이 `MISSING`이면 `differences`에서 해당 `cancellationId`를 읽어 아래 명령에 전달합니다. 동일 조정 ID가 다시 들어와도 첫 원장 행을 유지합니다. 같은 ID의 내용이 충돌하거나 DB 오류로 소비 재시도를 소진하면 `payment-cancellation-settlement.v1-dlt`를 확인합니다. 원인을 해결한 뒤 해당 취소 ID를 재발행합니다.
+
+```powershell
+node scripts/approval-settlement.mjs replay-adjustment $cancellationId
+node scripts/approval-settlement.mjs report-adjustments $cancelDate 0
+```
+
+자정을 기다리지 않고 경계를 확인하려면 결제 저장소 루트에서 `./gradlew test --tests '*ApprovalSettlementOperationsTest'`, 정산 저장소의 `app`에서 `./gradlew test --tests '*ApprovalSettlementLedgerTest'`를 실행합니다. 두 테스트는 고정 시각과 격리된 H2 DB로 실행합니다. Windows에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니다. 이 저장소의 대사 CLI는 `node --test scripts/approval-settlement.test.mjs`로 확인합니다.
+
+
+### Kafka·MySQL 검증 결과
+
+별도 Compose 프로젝트에서 Kafka 3.7.1과 MySQL 8.0으로 검증했습니다. 결제 DB는 이 실행 전용 H2 파일을 사용했습니다. 결제 API의 테스트용 시계를 서울 자정 1ms 전과 자정으로 옮겨 위 표의 세 합계를 확인했습니다. 같은 취소 키를 다시 보내도 조정은 늘지 않았고, 승인일 원장 행은 바뀌지 않았습니다.
+
+MySQL에서 취소 조정 저장을 의도적으로 실패시켰을 때 해당 이벤트가 DLT에 도착했습니다. 실패 조건을 제거하고 취소 ID를 재발행하자 조정 한 건만 기록됐습니다. 취소 조정이 승인보다 먼저 도착하는 경우에도 두 원장이 각각 반영됐습니다. 기존 승인 누락은 지정한 결제 ID만 재발행해 복구했습니다.

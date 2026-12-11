@@ -3,14 +3,16 @@ import { pathToFileURL } from 'node:url';
 const paymentPath = '/api/v1/internal/approval-settlements';
 const actualPath = '/api/v1/approval-settlements';
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const paymentIdPattern = /^[1-9]\d{0,18}$/;
-const amountPattern = /^(\d+)(?:\.(\d{1,2}))?$/;
+const idPattern = /^[1-9]\d{0,18}$/;
+const amountPattern = /^(-?)(\d+)(?:\.(\d{1,2}))?$/;
+const validId = id => typeof id === 'string' && idPattern.test(id) && BigInt(id) <= 9223372036854775807n;
 
 function inCents(amount) {
   const parts = typeof amount === 'string' && amountPattern.exec(amount);
   if (!parts) throw new Error('Invalid ledger amount');
-  const [, whole, fraction = ''] = parts;
-  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  const [, sign, whole, fraction = ''] = parts;
+  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  return sign ? -cents : cents;
 }
 
 function asAmount(cents) {
@@ -18,20 +20,22 @@ function asAmount(cents) {
   return `${cents < 0n ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`;
 }
 
-function ledgerByPayment(rows) {
+function ledgerById(rows, idField) {
   if (!Array.isArray(rows)) throw new Error('Invalid ledger response');
   const byId = new Map();
   for (const row of rows) {
-    if (typeof row.paymentId !== 'string' || !paymentIdPattern.test(row.paymentId) ||
+    const id = row[idField];
+    if (!validId(row.paymentId) || !validId(id) ||
         !Number.isSafeInteger(row.requestedAtEpochMs) || row.currency !== 'KRW' ||
-        byId.has(row.paymentId)) {
+        byId.has(id)) {
       throw new Error('Invalid or duplicate ledger entry');
     }
-    byId.set(row.paymentId, {
-      ...row,
-      gross: inCents(row.grossAmount),
-      net: inCents(row.settlementAmount),
-    });
+    const gross = inCents(row.grossAmount);
+    const net = inCents(row.settlementAmount);
+    if (idField === 'cancellationId' ? gross >= 0n || net > 0n || net < gross : gross < 0n || net < 0n) {
+      throw new Error('Invalid ledger amount');
+    }
+    byId.set(id, { ...row, gross, net });
   }
   return byId;
 }
@@ -50,9 +54,9 @@ function amounts(row) {
   return { grossAmount: asAmount(row.gross), settlementAmount: asAmount(row.net) };
 }
 
-export function reconcile(date, expectedRows, actualRows, graceSeconds, checkedAtEpochMs) {
-  const expected = ledgerByPayment(expectedRows);
-  const actual = ledgerByPayment(actualRows);
+export function reconcile(date, expectedRows, actualRows, graceSeconds, checkedAtEpochMs, idField = 'paymentId') {
+  const expected = ledgerById(expectedRows, idField);
+  const actual = ledgerById(actualRows, idField);
   const counts = {
     MATCHED: 0,
     PENDING: 0,
@@ -61,13 +65,16 @@ export function reconcile(date, expectedRows, actualRows, graceSeconds, checkedA
     TIMESTAMP_MISMATCH: 0,
     UNEXPECTED: 0,
   };
+  if (idField === 'cancellationId') counts.PAYMENT_MISMATCH = 0;
   const differences = [];
 
-  for (const [paymentId, entry] of expected) {
-    const recorded = actual.get(paymentId);
+  for (const [id, entry] of expected) {
+    const recorded = actual.get(id);
     let status = 'MATCHED';
     if (!recorded) {
       status = checkedAtEpochMs - entry.requestedAtEpochMs < graceSeconds * 1000 ? 'PENDING' : 'MISSING';
+    } else if (entry.paymentId !== recorded.paymentId) {
+      status = 'PAYMENT_MISMATCH';
     } else if (entry.gross !== recorded.gross || entry.net !== recorded.net) {
       status = 'AMOUNT_MISMATCH';
     } else if (entry.requestedAtEpochMs !== recorded.requestedAtEpochMs) {
@@ -76,7 +83,9 @@ export function reconcile(date, expectedRows, actualRows, graceSeconds, checkedA
     counts[status]++;
     if (status !== 'MATCHED') {
       differences.push({
-        paymentId,
+        [idField]: id,
+        ...(idField === 'cancellationId' && { paymentId: entry.paymentId }),
+        ...(status === 'PAYMENT_MISMATCH' && { actualPaymentId: recorded.paymentId }),
         status,
         expectedRequestedAtEpochMs: entry.requestedAtEpochMs,
         actualRequestedAtEpochMs: recorded?.requestedAtEpochMs ?? null,
@@ -86,11 +95,12 @@ export function reconcile(date, expectedRows, actualRows, graceSeconds, checkedA
     }
   }
 
-  for (const [paymentId, recorded] of actual) {
-    if (expected.has(paymentId)) continue;
+  for (const [id, recorded] of actual) {
+    if (expected.has(id)) continue;
     counts.UNEXPECTED++;
     differences.push({
-      paymentId,
+      [idField]: id,
+      ...(idField === 'cancellationId' && { paymentId: recorded.paymentId }),
       status: 'UNEXPECTED',
       expectedRequestedAtEpochMs: null,
       actualRequestedAtEpochMs: recorded.requestedAtEpochMs,
@@ -129,20 +139,23 @@ async function request(base, path, options) {
 }
 
 async function main([command, value, graceArg, ...extra]) {
-  if (extra.length || !value || !['report', 'replay'].includes(command)) {
-    throw new Error('Usage: approval-settlement.mjs report YYYY-MM-DD [grace-seconds] | replay PAYMENT_ID');
+  if (extra.length || !value || !['report', 'replay', 'report-adjustments', 'replay-adjustment'].includes(command)) {
+    throw new Error('Usage: approval-settlement.mjs report|report-adjustments YYYY-MM-DD [grace-seconds] | replay PAYMENT_ID | replay-adjustment CANCELLATION_ID');
   }
   const paymentUrl = process.env.PAYMENT_API_URL ?? 'http://127.0.0.1:8080';
   const settlementUrl = process.env.SETTLEMENT_API_URL ?? 'http://127.0.0.1:8081';
   const token = process.env.PAYMENT_WEBHOOK_REPLAY_TOKEN ?? 'local-dashboard-replay-token';
   const headers = { 'X-Webhook-Replay-Token': token };
+  const adjustment = command === 'report-adjustments' || command === 'replay-adjustment';
+  const suffix = adjustment ? '/adjustments' : '';
+  const idField = adjustment ? 'cancellationId' : 'paymentId';
 
-  if (command === 'replay') {
-    if (graceArg !== undefined || !paymentIdPattern.test(value) || BigInt(value) > 9223372036854775807n) {
-      throw new Error('A valid payment ID is required');
+  if (command === 'replay' || command === 'replay-adjustment') {
+    if (graceArg !== undefined || !validId(value)) {
+      throw new Error(adjustment ? 'A valid cancellation ID is required' : 'A valid payment ID is required');
     }
-    const result = await request(paymentUrl, `${paymentPath}/${value}/replay`, { method: 'POST', headers });
-    console.log(JSON.stringify({ paymentId: value, ...result }, null, 2));
+    const result = await request(paymentUrl, `${paymentPath}${suffix}/${value}/replay`, { method: 'POST', headers });
+    console.log(JSON.stringify({ [idField]: value, ...result }, null, 2));
     return;
   }
 
@@ -156,9 +169,9 @@ async function main([command, value, graceArg, ...extra]) {
     throw new Error('Grace must be a non-negative integer in seconds');
   }
   const checkedAt = Date.now();
-  const actual = await request(settlementUrl, `${actualPath}?date=${value}`);
-  const expected = await request(paymentUrl, `${paymentPath}?date=${value}`, { headers });
-  const report = reconcile(value, expected, actual, graceSeconds, checkedAt);
+  const actual = await request(settlementUrl, `${actualPath}${suffix}?date=${value}`);
+  const expected = await request(paymentUrl, `${paymentPath}${suffix}?date=${value}`, { headers });
+  const report = reconcile(value, expected, actual, graceSeconds, checkedAt, idField);
   console.log(JSON.stringify(report, null, 2));
   if (report.differences.some(({ status }) => status !== 'PENDING')) process.exitCode = 2;
 }
