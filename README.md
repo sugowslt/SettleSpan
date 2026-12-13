@@ -1,6 +1,16 @@
-# Kotlin 백엔드 시리즈
+# Kotlin Backend Systems
 
-결제 API, Kafka 기반 비동기 정산, 운영 관측을 각각 구현하고 한곳에서 살펴볼 수 있게 묶은 개인 학습 프로젝트입니다.
+결제 승인과 부분 취소가 정산 원장에 어떻게 반영되고, 누락이 생기면 어떻게 찾아 복구하는지 확인할 수 있는 Kotlin·Spring Boot 백엔드 프로젝트입니다. 결제 API와 정산 서비스를 Kafka로 연결하고, Prometheus와 Grafana에서 원장 차이와 서비스 장애를 확인합니다.
+
+## 프로젝트 저장소
+
+| 저장소 | 하는 일 |
+| --- | --- |
+| [Payment Core API](https://github.com/sugowslt/kotlin-payment-core-api) | 결제 생성·조회·승인·부분 취소를 처리합니다. 멱등키와 DB 행 잠금으로 중복 처리와 상태 충돌을 막고, 정산에 보낼 이벤트를 결제 내역과 같은 트랜잭션에 기록합니다. Redis는 동시 요청을 거르는 보조 계층입니다. |
+| [Order Settlement Async](https://github.com/sugowslt/kotlin-order-settlement-async) | Kafka 이벤트를 읽어 MySQL 정산 원장에 반영합니다. 부분 취소는 원래 승인일 내역을 바꾸지 않고 취소일에 별도로 기록합니다. 처리가 계속 실패하면 DLT에 보관한 뒤 누락된 건만 재처리합니다. |
+| [Observability Lab](https://github.com/sugowslt/kotlin-backend-observability-lab) | Spring Actuator 지표를 Prometheus로 수집하고 Grafana에서 응답 지연과 오류를 확인합니다. 정상 요청과 장애 실험 요청을 분리해 경보가 울리고 해제되는 과정을 검증합니다. |
+
+[Workspace Meta](https://github.com/sugowslt/workspace-meta)는 프로젝트 초기화와 서브모듈 동기화에 쓰는 보조 저장소입니다.
 
 ## 승인 정산 대사
 
@@ -39,17 +49,6 @@ npm run dev
 ```
 
 별도 빌드나 배포는 필요 없습니다.
-
-## 프로젝트
-
-### [payment-core-api](https://github.com/sugowslt/kotlin-payment-core-api)
-결제 생성·조회·승인·부분 취소 API입니다. DB 행 잠금과 멱등키를 최종 기준으로 승인·취소 중복 처리를 막고, Redis는 동시 진입을 빠르게 차단하는 보조 계층으로 사용합니다. 승인 성공 시 정산 원장과 로컬 아웃박스 이벤트를 같은 트랜잭션에 기록합니다.
-
-### [order-settlement-async](https://github.com/sugowslt/kotlin-order-settlement-async)
-주문 이벤트를 `202 Accepted`로 받고 Kafka에 발행한 뒤 Consumer가 MySQL 정산 원장을 만드는 프로젝트입니다. Kafka producer 멱등성, DB 유니크 제약, 재시도와 DLT 격리로 중복·실패 경계를 나눴습니다.
-
-### [observability-lab](https://github.com/sugowslt/kotlin-backend-observability-lab)
-Spring Actuator 지표를 Prometheus로 수집하고 Grafana 대시보드로 확인하는 프로젝트입니다. 정상·드릴 트래픽을 라벨로 분리하고 histogram 기반 p95, alert rule, 자동 프로비저닝을 구성했습니다.
 
 ## 최근 검증 결과
 
