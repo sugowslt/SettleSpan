@@ -6,12 +6,9 @@
 
 | 저장소 | 하는 일 |
 | --- | --- |
-| [Payment Core API](https://github.com/sugowslt/kotlin-payment-core-api) | 결제 생성·조회·승인·부분 취소를 처리합니다. 
-멱등키와 DB 행 잠금으로 중복 처리와 상태 충돌을 막고, 정산에 보낼 이벤트를 결제 내역과 같은 트랜잭션에 기록합니다. Redis는 동시 요청을 거르는 보조 계층입니다. |
-| [Order Settlement Async](https://github.com/sugowslt/kotlin-order-settlement-async) | Kafka 이벤트를 읽어 MySQL 정산 원장에 반영합니다. 
-부분 취소는 원래 승인일 내역을 바꾸지 않고 취소일에 별도로 기록합니다. 처리가 계속 실패하면 DLT에 보관한 뒤 누락된 건만 재처리합니다. |
-| [Observability Lab](https://github.com/sugowslt/kotlin-backend-observability-lab) | Spring Actuator 지표를 Prometheus로 수집하고 Grafana에서 응답 지연과 오류를 확인합니다. 
-정상 요청과 장애 실험 요청을 분리해 경보가 울리고 해제되는 과정을 검증합니다. |
+| [Payment Core API](https://github.com/sugowslt/kotlin-payment-core-api) | 결제 생성·조회·승인·부분 취소를 처리합니다. 멱등키와 DB 행 잠금으로 중복 처리와 상태 충돌을 막고, 정산에 보낼 이벤트를 결제 내역과 같은 트랜잭션에 기록합니다. Redis는 동시 요청을 거르는 보조 계층입니다. |
+| [Order Settlement Async](https://github.com/sugowslt/kotlin-order-settlement-async) | Kafka 이벤트를 읽어 MySQL 정산 원장에 반영합니다. 부분 취소는 원래 승인일 내역을 바꾸지 않고 취소일에 별도로 기록합니다. 처리가 계속 실패하면 DLT에 보관한 뒤 누락된 건만 재처리합니다. |
+| [Observability Lab](https://github.com/sugowslt/kotlin-backend-observability-lab) | Spring Actuator 지표를 Prometheus로 수집하고 Grafana에서 응답 지연과 오류를 확인합니다. 정상 요청과 장애 실험 요청을 분리해 경보가 울리고 해제되는 과정을 검증합니다. |
 
 [Workspace Meta](https://github.com/sugowslt/workspace-meta)는 프로젝트 초기화와 서브모듈 동기화에 쓰는 보조 저장소입니다.
 
