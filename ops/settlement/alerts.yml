@@ -1,0 +1,28 @@
+groups:
+  - name: settlement-operations
+    rules:
+      - record: settlement:reconciliation_healthy
+        expr: |
+          (min(up{job="settlement-reconciliation"}) or vector(0))
+          * (min(settlement_reconciliation_success{job="settlement-reconciliation"}) or vector(0))
+          * ((time() - (min(settlement_reconciliation_last_success_timestamp_seconds{job="settlement-reconciliation"}) or vector(0))) < bool 120)
+          * ((min(settlement_reconciliation_last_success_timestamp_seconds{job="settlement-reconciliation"}) or vector(0)) > bool 0)
+      - record: settlement:discrepancies
+        expr: |
+          sum by (kind) (settlement_reconciliation_entries{job="settlement-reconciliation",status!~"MATCHED|PENDING"})
+      - alert: SettlementDiscrepancy
+        expr: settlement:discrepancies > 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.kind }} 원장 불일치 {{ $value }}건'
+          description: '대사 로그의 기준일로 report 또는 report-adjustments를 실행하세요. 원인을 확인한 MISSING 건만 단건 재처리하세요.'
+      - alert: SettlementMonitorUnhealthy
+        expr: settlement:reconciliation_healthy == 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: '정산 대사 결과를 확인할 수 없습니다.'
+          description: '수집 대상, 두 원장 API와 마지막 성공 시각을 확인하세요. 직전 결과를 복구로 판단하지 마세요.'

@@ -1,0 +1,54 @@
+rule_files: [alerts.yml]
+evaluation_interval: 5s
+tests:
+  - name: grace, missing, partial recovery, collector failure and recovery
+    interval: 5s
+    input_series:
+      - series: 'up{job="settlement-reconciliation"}'
+        values: '1x40'
+      - series: 'settlement_reconciliation_success{job="settlement-reconciliation"}'
+        values: '1x15 0x7 1x10'
+      - series: 'settlement_reconciliation_last_success_timestamp_seconds{job="settlement-reconciliation"}'
+        values: '1+5x15 76x7 121+5x10'
+      - series: 'settlement_reconciliation_entries{job="settlement-reconciliation",kind="approval",status="PENDING"}'
+        values: '3x35'
+      - series: 'settlement_reconciliation_entries{job="settlement-reconciliation",kind="approval",status="MISSING"}'
+        values: '0x7 1x7 0x20'
+      - series: 'settlement_reconciliation_entries{job="settlement-reconciliation",kind="adjustment",status="PAYMENT_MISMATCH"}'
+        values: '0x7 2x15 0x10'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="SettlementDiscrepancy"}) or vector(0)'
+        eval_time: 35s
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="SettlementDiscrepancy",alertstate="firing"})'
+        eval_time: 70s
+        exp_samples: [{labels: '{}', value: 2}]
+      - expr: 'count by (kind) (ALERTS{alertname="SettlementDiscrepancy",alertstate="firing"})'
+        eval_time: 115s
+        exp_samples: [{labels: '{kind="adjustment"}', value: 1}]
+      - expr: 'count(ALERTS{alertname="SettlementMonitorUnhealthy",alertstate="firing"})'
+        eval_time: 115s
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS) or vector(0)'
+        eval_time: 130s
+        exp_samples: [{labels: '{}', value: 0}]
+  - name: stale snapshot despite a reachable exporter
+    interval: 5s
+    input_series:
+      - series: 'up{job="settlement-reconciliation"}'
+        values: '1x35'
+      - series: 'settlement_reconciliation_success{job="settlement-reconciliation"}'
+        values: '1x35'
+      - series: 'settlement_reconciliation_last_success_timestamp_seconds{job="settlement-reconciliation"}'
+        values: '5x35'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="SettlementMonitorUnhealthy",alertstate="firing"})'
+        eval_time: 155s
+        exp_samples: [{labels: '{}', value: 1}]
+  - name: no target
+    interval: 5s
+    input_series: []
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="SettlementMonitorUnhealthy",alertstate="firing"})'
+        eval_time: 35s
+        exp_samples: [{labels: '{}', value: 1}]

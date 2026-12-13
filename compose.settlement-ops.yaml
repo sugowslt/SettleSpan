@@ -1,0 +1,26 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.13.3
+    ports:
+      - "127.0.0.1:19190:9090"
+    volumes:
+      - ./ops/settlement:/etc/prometheus:ro
+      - settlement-prometheus-data:/prometheus
+  grafana:
+    image: grafana/grafana:12.3.1
+    ports:
+      - "127.0.0.1:13100:3000"
+    environment:
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./project3/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/settlement/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+volumes:
+  settlement-prometheus-data:
