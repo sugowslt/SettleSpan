@@ -21,6 +21,8 @@ services:
       KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
       - kafka-data:/var/lib/kafka/data
+      - settlement-kafka-secrets:/etc/kafka/secrets
+      - settlement-kafka-config:/mnt/shared/config
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list"]
       interval: 5s
@@ -46,4 +48,6 @@ services:
 
 volumes:
   kafka-data:
+  settlement-kafka-secrets:
+  settlement-kafka-config:
   settlement-data:
