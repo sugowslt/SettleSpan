@@ -1,1 +1,3 @@
 .vscode/
+.settlement-dates.json
+.settlement-dates.json.*.tmp

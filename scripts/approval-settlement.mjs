@@ -128,14 +128,56 @@ export function reconcile(date, expectedRows, actualRows, graceSeconds, checkedA
   };
 }
 
-async function request(base, path, options) {
-  const response = await fetch(new URL(path, base), {
+async function request(base, path, options, transport = {}) {
+  const { fetchImpl = fetch, signal, timeoutMs = 15000, maxResponseBytes } = transport;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const response = await fetchImpl(new URL(path, base), {
     ...options,
     redirect: 'error',
-    signal: AbortSignal.timeout(15000),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-  return response.json();
+  if (maxResponseBytes === undefined) return response.json();
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxResponseBytes) throw new Error('Ledger response limit exceeded');
+      chunks.push(value);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } finally {
+    await reader.cancel();
+    reader.releaseLock();
+  }
+}
+
+// Read-only path shared by the CLI and monitor. Fetch actual first so a newly
+// created expected entry cannot be mistaken for an unexpected actual entry.
+export async function readSettlementReport({
+  date, kind = 'approval', paymentUrl = 'http://127.0.0.1:8080',
+  settlementUrl = 'http://127.0.0.1:8081', token = 'local-dashboard-replay-token',
+  graceSeconds = 300, checkedAtEpochMs = Date.now(), maxEntries, ...transport
+}) {
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (!datePattern.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    throw new Error('A valid business date in YYYY-MM-DD format is required');
+  }
+  if (!['approval', 'adjustment'].includes(kind)) throw new Error('Invalid ledger kind');
+  if (!Number.isSafeInteger(graceSeconds * 1000) || graceSeconds < 0) throw new Error('Invalid grace');
+  const suffix = kind === 'adjustment' ? '/adjustments' : '';
+  const actual = await request(settlementUrl, `${actualPath}${suffix}?date=${date}`, { method: 'GET' }, transport);
+  const expected = await request(paymentUrl, `${paymentPath}${suffix}?date=${date}`, {
+    method: 'GET', headers: { 'X-Webhook-Replay-Token': token },
+  }, transport);
+  if (maxEntries !== undefined && (!Array.isArray(actual) || !Array.isArray(expected) ||
+      actual.length > maxEntries || expected.length > maxEntries)) throw new Error('Ledger entry limit exceeded');
+  return reconcile(date, expected, actual, graceSeconds, checkedAtEpochMs,
+    kind === 'adjustment' ? 'cancellationId' : 'paymentId');
 }
 
 async function main([command, value, graceArg, ...extra]) {
@@ -168,10 +210,8 @@ async function main([command, value, graceArg, ...extra]) {
   if (!/^\d+$/.test(grace) || !Number.isSafeInteger(graceSeconds * 1000)) {
     throw new Error('Grace must be a non-negative integer in seconds');
   }
-  const checkedAt = Date.now();
-  const actual = await request(settlementUrl, `${actualPath}${suffix}?date=${value}`);
-  const expected = await request(paymentUrl, `${paymentPath}${suffix}?date=${value}`, { headers });
-  const report = reconcile(value, expected, actual, graceSeconds, checkedAt, idField);
+  const report = await readSettlementReport({ date: value, kind: adjustment ? 'adjustment' : 'approval',
+    paymentUrl, settlementUrl, token, graceSeconds });
   console.log(JSON.stringify(report, null, 2));
   if (report.differences.some(({ status }) => status !== 'PENDING')) process.exitCode = 2;
 }

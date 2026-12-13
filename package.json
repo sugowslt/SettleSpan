@@ -4,6 +4,6 @@
   "scripts": {
     "dev": "node server.js docs/showcase.html",
     "start": "node server.js docs/showcase.html",
-    "verify": "node --test scripts/approval-settlement.test.mjs && node scripts/verify-showcase.mjs"
+    "verify": "node --test scripts/approval-settlement.test.mjs scripts/settlement-monitor.test.mjs && node scripts/verify-showcase.mjs"
   }
 }
