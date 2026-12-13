@@ -14,13 +14,17 @@ flowchart TD
 
     Expected -->|"기준일 기대 건 조회"| Report["대사 CLI · 한국 시간 기준일"]
     Actual -->|"기준일 실제 건 조회"| Report
+    Expected --> Monitor["승인·부분 취소 자동 대사"]
+    Actual --> Monitor
+    Monitor --> Alerts["Prometheus 경보 · Grafana"]
+    Alerts -->|"기준일과 원장 종류 확인"| Report
     Report --> Result["결제별 상태와 건수·gross·net 차이 표시"]
     Result -->|MISSING| Replay["운영자가 누락 결제 ID로 단건 재처리"]
     Replay -->|"기존 정산 이벤트 재발행"| Outbox
     Replay -.->|반영 후 다시 조회| Report
 ```
 
-두 서비스에서 `approval-settlement` 프로필을 켜면 KRW 승인 이벤트가 실제 정산 원장에 반영됩니다. 운영자는 한국 시간 기준일을 지정해 대사하고, 누락된 결제만 재처리할 수 있습니다. 운영 관측 프로젝트는 Prometheus와 Grafana로 장애 드릴을 수행하는 독립 예제입니다. [정산 대사 운영 안내서](docs/approval-settlement.md)
+결제 API가 승인과 부분 취소를 기록하면 정산 서비스가 Kafka 이벤트를 받아 원장에 반영합니다. 자동 대사는 두 원장을 비교해 누락과 금액 차이를 알립니다. 운영자는 기준일과 거래 ID를 확인한 뒤 누락된 건만 재처리합니다. [자동 대사와 운영 경보](docs/approval-settlement.md#자동-대사와-운영-경보)
 
 ## viewer
 

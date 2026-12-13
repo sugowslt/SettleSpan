@@ -35,6 +35,36 @@
    .\gradlew.bat bootRun
    ```
 
+## 자동 대사와 운영 경보
+
+위의 두 앱에 부분 취소 API가 있어야 합니다. 결제 `dcc69a6`, 정산 `3b36976`부터 지원합니다. 이전 버전에서 조정 조회가 404를 반환하면 수집 실패로 표시합니다. 관측 프로젝트의 Grafana 설정은 `project3/grafana/provisioning`에서 읽습니다.
+
+워크스페이스 루트에서 다음 명령을 실행합니다. Node.js 24와 Docker Desktop에서 확인했습니다. 기본 서비스와 같은 Compose 프로젝트를 사용하고 기존에 별도 프로젝트명을 지정했다면 여기에도 지정합니다.
+
+```powershell
+docker compose -f compose.approval-settlement.yaml -f compose.settlement-ops.yaml up -d prometheus grafana
+node scripts/settlement-monitor.mjs
+```
+
+[대사 지표](http://127.0.0.1:19120/metrics) · [Prometheus 경보](http://127.0.0.1:19190/alerts) · [Grafana 대시보드](http://127.0.0.1:13100/d/settlement-reconciliation)
+
+모니터는 서울 기준 어제와 오늘의 승인·취소 원장을 조회합니다. 조회가 끝나면 30초 뒤 다시 실행합니다. 미해결 날짜는 다음 대사에도 포함하며 로컬 `.settlement-dates.json`에 날짜만 저장합니다. 같은 DB를 다시 열 때 같은 파일을 사용하세요. 다른 데이터셋은 `SETTLEMENT_STATE_PATH`로 분리합니다. 모니터가 꺼져 있던 기간 중 조회 범위에 없는 날짜는 CLI로 별도 확인합니다.
+
+| 상태 | 판단과 조치 |
+| --- | --- |
+| PENDING | 기본 300초 동안 반영을 기다립니다. 불일치 경보에서 제외합니다. |
+| SettlementDiscrepancy | 30초 이상 불일치가 남았습니다. 로그의 날짜와 종류로 아래 `report` 또는 `report-adjustments`를 실행합니다. 원인을 해결한 MISSING만 해당 ID로 재발행합니다. 금액·시각·결제 ID 차이는 원장을 먼저 확인합니다. |
+| SettlementMonitorUnhealthy | 수집 실패, 대상 중단 또는 마지막 성공 후 120초 경과 상태가 30초간 유지됐습니다. 두 API와 토큰을 확인합니다. 직전 수치나 경보 소실만으로 복구를 판단하지 않습니다. |
+
+한 번에 최대 32일, API 응답당 2 MiB·10,000행, 한 주기 60초를 넘기면 수집 실패로 처리합니다. 모니터는 조회만 합니다. 외부 알림을 전송하지 않습니다. 재처리 후 수집 정상, 일치 건수 증가, 해당 불일치 0건을 함께 확인합니다.
+
+로컬 검증에서는 새 DB에 결제 아웃박스 자동 발행을 끄고 10,000원 승인과 3,000원 부분 취소를 접수했습니다. 테스트에만 `SETTLEMENT_GRACE_SECONDS=8`, `SETTLEMENT_POLL_SECONDS=2`를 사용했습니다. 두 경보가 발생한 뒤 승인만 재처리하자 취소 경보가 남았습니다. 정산 API를 중단하니 수집 경보가 추가됐고 재시작 후 취소를 재처리하자 두 건이 모두 일치했습니다. 취소 순정산액은 −2,910원 한 건이었습니다.
+
+```powershell
+npm run verify
+docker compose -f compose.approval-settlement.yaml -f compose.settlement-ops.yaml exec -T -w /etc/prometheus prometheus promtool test rules alerts.test.yml
+```
+
 ## 승인 확인과 단건 복구
 
 이 저장소에서 아래 명령을 실행합니다. 테스트 결제마다 새 키를 사용합니다. 기본 운영 토큰을 바꿨다면 CLI 창에도 같은 `PAYMENT_WEBHOOK_REPLAY_TOKEN`을 설정합니다.
