@@ -7,7 +7,7 @@ const port = Number(process.env.VERIFY_PORT || 4174);
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const pages = [
-  { path: '/docs/showcase.html', marker: 'Kotlin Backend Workspace' },
+  { path: '/docs/showcase.html', marker: 'SettleSpan' },
   { path: '/docs/project1-viewer.html', marker: '75 tests' },
   { path: '/docs/project2-viewer.html', marker: '13 tests passed' },
   { path: '/docs/project3-viewer.html', marker: 'false positive 0 / 100' },

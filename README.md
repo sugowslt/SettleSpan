@@ -1,4 +1,4 @@
-# Kotlin Backend Systems
+# SettleSpan
 
 결제 승인과 부분 취소가 정산 원장에 어떻게 반영되고, 누락이 생기면 어떻게 찾아 복구하는지 확인할 수 있는 Kotlin·Spring Boot 백엔드 프로젝트입니다. 결제 API와 정산 서비스를 Kafka로 연결하고, Prometheus와 Grafana에서 원장 차이와 서비스 장애를 확인합니다.
 
@@ -43,8 +43,8 @@ flowchart TD
 workspace 전체를 볼 때는 서브모듈까지 함께 clone한 뒤 viewer를 실행합니다.
 
 ```bash
-git clone --recurse-submodules https://github.com/sugowslt/kotlin-backendgo-workspace.git
-cd kotlin-backendgo-workspace
+git clone --recurse-submodules https://github.com/sugowslt/SettleSpan.git
+cd SettleSpan
 npm run dev
 ```
 

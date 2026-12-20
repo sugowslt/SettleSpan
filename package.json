@@ -1,5 +1,5 @@
 {
-  "name": "kotlin-backendgo-workspace",
+  "name": "settlespan",
   "private": true,
   "scripts": {
     "dev": "node server.js docs/showcase.html",
