@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const paymentPath = '/api/v1/internal/approval-settlements';
 const actualPath = '/api/v1/approval-settlements';
@@ -183,7 +184,7 @@ async function request(base, path, options, transport = {}) {
 export async function readSettlementReport({
   date, kind = 'approval', paymentUrl = 'http://127.0.0.1:8080',
   settlementUrl = 'http://127.0.0.1:8081', token = 'local-dashboard-replay-token',
-  graceSeconds = 300, checkedAtEpochMs = Date.now(), maxEntries, ...transport
+  graceSeconds = 300, checkedAtEpochMs = Date.now(), maxEntries, includeIdDigests = false, ...transport
 }) {
   const parsed = new Date(`${date}T00:00:00Z`);
   if (!datePattern.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
@@ -198,8 +199,14 @@ export async function readSettlementReport({
   }, transport);
   if (maxEntries !== undefined && (!Array.isArray(actual) || !Array.isArray(expected) ||
       actual.length > maxEntries || expected.length > maxEntries)) throw new Error('Ledger entry limit exceeded');
-  return reconcile(date, expected, actual, graceSeconds, checkedAtEpochMs,
-    kind === 'adjustment' ? 'cancellationId' : 'paymentId');
+  const idField = kind === 'adjustment' ? 'cancellationId' : 'paymentId';
+  const report = reconcile(date, expected, actual, graceSeconds, checkedAtEpochMs, idField);
+  if (includeIdDigests) {
+    const digest = rows => createHash('sha256').update(JSON.stringify(rows.map(row => row[idField]).sort())).digest('hex');
+    report.expected.idDigest = digest(expected);
+    report.actual.idDigest = digest(actual);
+  }
+  return report;
 }
 
 async function main([command, value, graceArg, ...extra]) {

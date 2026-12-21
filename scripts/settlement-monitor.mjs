@@ -24,23 +24,22 @@ export function businessDates(now) {
 }
 
 class DateLimitExceeded extends Error {}
-class RowCountDecreased extends Error {
-  constructor(side) {
-    super('Ledger row count decreased');
+class LedgerChanged extends Error {
+  constructor(side, reason) {
+    super(reason);
     this.side = side;
   }
 }
 
 const sides = ['expected', 'actual'];
-const emptyDay = date => ({
-  date, approval: { expected: 0, actual: 0 }, adjustment: { expected: 0, actual: 0 },
-});
+const emptyLedger = () => ({ expected: 0, actual: 0, expectedDigest: null, actualDigest: null });
+const emptyDay = date => ({ date, approval: emptyLedger(), adjustment: emptyLedger() });
 
 function decodeState(raw) {
   const state = JSON.parse(raw);
   // v1 was just an array of dates; no historical row count can be inferred from it.
   const legacy = Array.isArray(state);
-  const days = legacy ? state : state?.version === 2 ? state.days : null;
+  const days = legacy ? state : [2, 3].includes(state?.version) ? state.days : null;
   if (!Array.isArray(days) || !days.length) throw new Error('Invalid reconciliation state');
   if (days.length > maxDates) throw new DateLimitExceeded();
   const restored = new Map();
@@ -56,6 +55,12 @@ function decodeState(raw) {
       if (!Number.isSafeInteger(count) || count < 0 || count > maxEntries) {
         throw new Error('Invalid ledger row count');
       }
+      const key = side + 'Digest';
+      if (state.version === 2) day[kind][key] = null;
+      const digest = day[kind][key];
+      if (digest !== null && (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest))) {
+        throw new Error('Invalid ledger ID digest');
+      }
     }
     restored.set(date, day);
   }
@@ -67,7 +72,15 @@ function decodeState(raw) {
 function mergeDays(date, saved, retained) {
   const day = emptyDay(date);
   for (const kind of kinds) for (const side of sides) {
-    day[kind][side] = Math.max(saved?.[kind][side] ?? 0, retained?.[kind][side] ?? 0);
+    const floor = Math.max(saved?.[kind][side] ?? 0, retained?.[kind][side] ?? 0);
+    day[kind][side] = floor;
+    const key = side + 'Digest';
+    for (const checkpoint of [retained, saved]) {
+      if (checkpoint?.[kind][side] === floor && checkpoint[kind][key]) {
+        day[kind][key] = checkpoint[kind][key];
+        break;
+      }
+    }
   }
   return day;
 }
@@ -131,7 +144,7 @@ export function createMonitor({
   function persist(days) {
     if (statePath) {
       const temp = statePath + '.' + process.pid + '.tmp';
-      const state = { version: 2, days: [...days.values()] };
+      const state = { version: 3, days: [...days.values()] };
       writeFileSync(temp, JSON.stringify(state), { mode: 0o600, flush: true });
       renameSync(temp, statePath);
     }
@@ -172,12 +185,18 @@ export function createMonitor({
         for (const kind of kinds) {
           currentKind = kind;
           const report = await readSettlementReport({ ...config, date, kind, checkedAtEpochMs,
-            fetchImpl, signal, timeoutMs: 15000, maxResponseBytes, maxEntries });
+            fetchImpl, signal, timeoutMs: 15000, maxResponseBytes, maxEntries, includeIdDigests: true });
           if (signal.aborted) throw new Error('Cycle stopped');
           for (const side of sides) {
-            const count = report[side].count;
-            if (count < checkpoint.get(date)[kind][side]) throw new RowCountDecreased(side);
+            const { count, idDigest } = report[side];
+            const prior = checkpoint.get(date)[kind];
+            const key = side + 'Digest';
+            if (count < prior[side]) throw new LedgerChanged(side, 'row_count_decreased');
+            if (count === prior[side] && prior[key] && prior[key] !== idDigest) {
+              throw new LedgerChanged(side, 'id_set_changed');
+            }
             observed[kind][side] = count;
+            observed[kind][key] = idDigest;
           }
           for (const status of statuses) counts[kind][status] += report.counts[status] ?? 0;
           if (report.differences.length) {
@@ -196,8 +215,8 @@ export function createMonitor({
       // Never forward transport errors, URLs, ledger rows or credentials to logs.
       if (error instanceof DateLimitExceeded) {
         log(`settlement collection failed date_limit=${maxDates}`);
-      } else if (error instanceof RowCountDecreased) {
-        log(`settlement collection failed date=${currentDate} kind=${currentKind} reason=row_count_decreased side=${error.side}`);
+      } else if (error instanceof LedgerChanged) {
+        log(`settlement collection failed date=${currentDate} kind=${currentKind} reason=${error.message} side=${error.side}`);
       } else if (currentDate && currentKind) {
         log(`settlement collection failed date=${currentDate} kind=${currentKind}`);
       } else {

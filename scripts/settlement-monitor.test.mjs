@@ -452,6 +452,38 @@ test('each day, kind and side has its own floor; growth elsewhere cannot mask a 
   }
 });
 
+test('equal counts cannot hide replaced IDs, even across a restart', async t => {
+  for (const kind of ['approval', 'adjustment']) {
+    for (const side of ['expected', 'actual']) {
+      const statePath = temporaryState(t);
+      let phase = 'initial';
+      const f = fixture(call => {
+        if (call.date !== '2026-12-10' || call.kind !== kind) return [];
+        const replaced = phase === 'replace' && call.expected === (side === 'expected');
+        const ids = ['123456789012345678', replaced ? '55555555555555' : '77777777777777'];
+        if (phase === 'reorder') ids.reverse();
+        if (phase === 'append') ids.push('88888888888888');
+        return ids.map(id => kind === 'approval' ? row({ paymentId: id }) : adjustment({ cancellationId: id }));
+      });
+      const start = () => createMonitor({ ...f.options, statePath });
+      const monitor = start();
+      assert.equal(await monitor.runOnce(), true);
+      const saved = readFileSync(statePath, 'utf8');
+      assert.doesNotMatch(saved, /123456789012345678|77777777777777/);
+      phase = 'reorder';
+      assert.equal(await monitor.runOnce(), true);
+      phase = 'replace';
+      assert.equal(await monitor.runOnce(), false);
+      assert.equal(count(monitor, kind, 'MATCHED'), 2);
+      assert.equal(await start().runOnce(), false);
+      assert.equal(readFileSync(statePath, 'utf8'), saved);
+      assert.match(f.logs.at(-1), new RegExp('kind=' + kind + ' reason=id_set_changed side=' + side));
+      phase = 'append';
+      assert.equal(await start().runOnce(), true);
+    }
+  }
+});
+
 test('legacy dates upgrade without skipping the gap; invalid counts fail before ledger access', async t => {
   const statePath = temporaryState(t);
   writeFileSync(statePath, '["2026-12-06","2026-12-07"]');
@@ -460,11 +492,21 @@ test('legacy dates upgrade without skipping the gap; invalid counts fail before 
   const start = () => createMonitor({ ...f.options, statePath });
   assert.equal(await start().runOnce(), true);
   const state = JSON.parse(readFileSync(statePath, 'utf8'));
-  assert.equal(state.version, 2);
+  assert.equal(state.version, 3);
   assert.deepEqual(savedDates(statePath), ['2026-12-08', '2026-12-09', '2026-12-10']);
-  assert.deepEqual(state.days[0], { date: '2026-12-08',
-    approval: { expected: 1, actual: 0 }, adjustment: { expected: 0, actual: 0 } });
-  const invalid = [{ version: 3, days: state.days }, { version: 2, days: [] },
+  const previous = { date: '2026-12-08',
+    approval: { expected: 1, actual: 0 }, adjustment: { expected: 0, actual: 0 } };
+  assert.equal(state.days[0].approval.expected, 1);
+  assert.match(state.days[0].approval.expectedDigest, /^[a-f0-9]{64}$/);
+  writeFileSync(statePath, JSON.stringify({ version: 2, days: [previous] }));
+  const empty = fixture();
+  assert.equal(await createMonitor({ ...empty.options, statePath }).runOnce(), false);
+  assert.match(empty.logs.at(-1), /reason=row_count_decreased/);
+  assert.equal(await start().runOnce(), true);
+  assert.deepEqual(JSON.parse(readFileSync(statePath, 'utf8')), state);
+  const invalid = [{ version: 4, days: state.days }, { version: 2, days: [] },
+    { version: 3, days: [previous] },
+    { version: 3, days: [{ ...state.days[0], approval: { ...state.days[0].approval, expectedDigest: 'broken' } }] },
     { version: 2, days: [state.days[0], state.days[0]] }];
   for (const count of [null, -1, 1.1, '1', 10001, undefined]) {
     invalid.push({ version: 2, days: [{ ...state.days[0], approval: { expected: count, actual: 0 } }] });
