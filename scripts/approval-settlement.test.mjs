@@ -63,6 +63,56 @@ test('unexpected records and changed request times are visible', () => {
   assert.equal(report.counts.UNEXPECTED, 1);
 });
 
+test('approval and cancellation reports reject rows outside the Seoul business day', () => {
+  const start = Date.parse('2026-12-09T15:00:00Z');
+  const end = Date.parse('2026-12-10T15:00:00Z');
+  const bothKinds = [
+    ['paymentId', payment('1')],
+    ['cancellationId', adjustment('21', '-100.00', '-97.50')],
+  ];
+  for (const [idField, entry] of bothKinds) {
+    for (const requestedAtEpochMs of [start, end - 1]) {
+      const row = { ...entry, requestedAtEpochMs };
+      assert.equal(reconcile(date, [row], [row], 0, end, idField).counts.MATCHED, 1);
+    }
+    for (const requestedAtEpochMs of [start - 1, end, Number.MAX_SAFE_INTEGER]) {
+      const row = { ...entry, requestedAtEpochMs };
+      assert.throws(() => reconcile(date, [row], [], 0, end, idField), /Invalid ledger business date/);
+      assert.throws(() => reconcile(date, [], [row], 0, end, idField), /Invalid ledger business date/);
+    }
+  }
+});
+
+test('invalid approval amounts fail the report even when both ledgers agree', () => {
+  for (const fields of [
+    { grossAmount: '0.00', settlementAmount: '0.00' },
+    { grossAmount: '5.00', settlementAmount: '8.00' },
+  ]) {
+    const invalid = payment('1', fields);
+    for (const [expected, actual] of [[[invalid], [invalid]], [[invalid], []], [[], [invalid]]]) {
+      assert.throws(() => reconcile(date, expected, actual, 0, requestedAtEpochMs), /Invalid ledger amount/);
+    }
+  }
+  for (const settlementAmount of ['0.00', '100.00']) {
+    const row = payment('1', { settlementAmount });
+    assert.equal(reconcile(date, [row], [row], 0, requestedAtEpochMs).counts.MATCHED, 1);
+  }
+});
+
+test('settlement rows follow payment ID and DECIMAL(18,2) wire bounds without losing precision', () => {
+  const amount = '9999999999999999.99';
+  const limit = payment('9223372036854775807', { grossAmount: amount, settlementAmount: amount });
+  const both = reconcile(date, [limit], [limit], 0, requestedAtEpochMs);
+  assert.equal(both.counts.MATCHED, 1);
+  assert.equal(both.actual.grossAmount, amount);
+  for (const grossAmount of ['10000000000000000.00', '0012345.67', '100.00\n', '100.001']) {
+    assert.throws(() => reconcile(date, [payment('1', { grossAmount })], [], 0, requestedAtEpochMs), /Invalid ledger amount/);
+  }
+  assert.throws(() => reconcile(date, [payment('1\n')], [], 0, requestedAtEpochMs), /Invalid or duplicate ledger entry/);
+  assert.throws(() => reconcile('1970-01-01', [payment('1', { requestedAtEpochMs: 0 })], [], 0, requestedAtEpochMs),
+    /Invalid ledger business date/);
+});
+
 test('duplicate API rows fail the report instead of hiding extra amounts', () => {
   assert.throws(() => reconcile(date, [], [payment('1'), payment('1')], 300, requestedAtEpochMs), /duplicate/);
 });
@@ -126,6 +176,44 @@ test('report CLI distinguishes matching ledgers, actionable differences and inva
       assert.match(error.stderr, /valid business date/);
       return true;
     });
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test('report CLI does not turn a partial ledger into a false match or missing payment', async () => {
+  const cli = fileURLToPath(new URL('./approval-settlement.mjs', import.meta.url));
+  const requests = [];
+  let scenario;
+  const server = createServer((request, response) => {
+    const expected = request.url.includes('/internal/');
+    requests.push([request.method, expected]);
+    if (scenario.expected === expected) {
+      response.writeHead(scenario.status, scenario.headers).end('[]');
+    } else {
+      response.end(JSON.stringify(expected ? [payment('1')] : []));
+    }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const env = { ...process.env, PAYMENT_API_URL: url, SETTLEMENT_API_URL: url };
+  try {
+    for (scenario of [
+      { expected: false, status: 206, headers: { 'Content-Range': 'bytes 0-1/100' } },
+      { expected: true, status: 200, headers: { 'Content-Range': 'items 0-0/2' } },
+      { expected: true, status: 202 },
+    ]) {
+      requests.length = 0;
+      await assert.rejects(promisify(execFile)(process.execPath, [cli, 'report', date, '0'], { env, timeout: 15000 }),
+        error => {
+          assert.equal(error.code, 1);
+          assert.equal(error.stdout, '');
+          assert.match(error.stderr, /Incomplete ledger response/);
+          return true;
+        });
+      assert.deepEqual(requests, scenario.expected ? [['GET', false], ['GET', true]] : [['GET', false]]);
+    }
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }

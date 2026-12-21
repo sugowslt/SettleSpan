@@ -3,13 +3,25 @@ import { pathToFileURL } from 'node:url';
 const paymentPath = '/api/v1/internal/approval-settlements';
 const actualPath = '/api/v1/approval-settlements';
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const idPattern = /^[1-9]\d{0,18}$/;
-const amountPattern = /^(-?)(\d+)(?:\.(\d{1,2}))?$/;
+const seoulDate = new Intl.DateTimeFormat('en', {
+  timeZone: 'Asia/Seoul', calendar: 'iso8601', numberingSystem: 'latn',
+  year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function businessDateForInstant(epochMs) {
+  if (!Number.isSafeInteger(epochMs) || epochMs <= 0 || !Number.isFinite(new Date(epochMs).getTime())) {
+    throw new Error('Invalid ledger business date');
+  }
+  const parts = Object.fromEntries(seoulDate.formatToParts(epochMs).map(({ type, value }) => [type, value]));
+  return parts.year.padStart(4, '0') + '-' + parts.month + '-' + parts.day;
+}
+const idPattern = /^[1-9]\d{0,18}(?![\s\S])/;
+const amountPattern = /^(-?)(0|[1-9]\d{0,15})(?:\.(\d{1,2}))?$/;
 const validId = id => typeof id === 'string' && idPattern.test(id) && BigInt(id) <= 9223372036854775807n;
 
 function inCents(amount) {
   const parts = typeof amount === 'string' && amountPattern.exec(amount);
-  if (!parts) throw new Error('Invalid ledger amount');
+  if (!parts || parts[0] !== amount) throw new Error('Invalid ledger amount');
   const [, sign, whole, fraction = ''] = parts;
   const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
   return sign ? -cents : cents;
@@ -20,7 +32,7 @@ function asAmount(cents) {
   return `${cents < 0n ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`;
 }
 
-function ledgerById(rows, idField) {
+function ledgerById(rows, idField, date) {
   if (!Array.isArray(rows)) throw new Error('Invalid ledger response');
   const byId = new Map();
   for (const row of rows) {
@@ -30,9 +42,12 @@ function ledgerById(rows, idField) {
         byId.has(id)) {
       throw new Error('Invalid or duplicate ledger entry');
     }
+    if (businessDateForInstant(row.requestedAtEpochMs) !== date) {
+      throw new Error('Invalid ledger business date');
+    }
     const gross = inCents(row.grossAmount);
     const net = inCents(row.settlementAmount);
-    if (idField === 'cancellationId' ? gross >= 0n || net > 0n || net < gross : gross < 0n || net < 0n) {
+    if (idField === 'cancellationId' ? gross >= 0n || net > 0n || net < gross : gross <= 0n || net < 0n || net > gross) {
       throw new Error('Invalid ledger amount');
     }
     byId.set(id, { ...row, gross, net });
@@ -55,8 +70,8 @@ function amounts(row) {
 }
 
 export function reconcile(date, expectedRows, actualRows, graceSeconds, checkedAtEpochMs, idField = 'paymentId') {
-  const expected = ledgerById(expectedRows, idField);
-  const actual = ledgerById(actualRows, idField);
+  const expected = ledgerById(expectedRows, idField, date);
+  const actual = ledgerById(actualRows, idField, date);
   const counts = {
     MATCHED: 0,
     PENDING: 0,
@@ -136,7 +151,14 @@ async function request(base, path, options, transport = {}) {
     redirect: 'error',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
-  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+  // The two ledger APIs return a whole business day, not pages. A valid JSON
+  // subset can silently hide an unresolved adjustment or suggest a false replay.
+  const ranged = response.headers.has('content-range');
+  if (!response.ok || (options.method === 'GET' && (response.status !== 200 || ranged))) {
+    await response.body?.cancel();
+    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+    throw new Error(`Incomplete ledger response: ${path} (HTTP ${response.status}${ranged ? ', Content-Range' : ''})`);
+  }
   if (maxResponseBytes === undefined) return response.json();
   const reader = response.body.getReader();
   const chunks = [];
