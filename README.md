@@ -2,6 +2,14 @@
 
 결제 승인과 부분 취소가 정산 원장에 어떻게 반영되고, 누락이 생기면 어떻게 찾아 복구하는지 확인할 수 있는 Kotlin·Spring Boot 백엔드 프로젝트입니다. 결제 API와 정산 서비스를 Kafka로 연결하고, Prometheus와 Grafana에서 원장 차이와 서비스 장애를 확인합니다.
 
+## 같은 취소가 두 번 전달되면
+
+1만 원 결제를 3천 원과 7천 원으로 나눠 취소한 뒤 마지막 이벤트를 다시 보냈습니다. Kafka에서 세 건을 소비했지만 MySQL에는 취소 ID별로 한 건씩만 남았습니다. 수수료 3%를 뺀 승인액 9,700원에서 2,910원과 6,790원을 차감한 합계와 대사 차이는 모두 0원이었습니다.
+
+- [통합 검사](scripts/check-cancellation.mjs): [CI](.github/workflows/ci.yml)처럼 두 서비스의 `bootJar`와 Kafka·MySQL 이미지를 준비한 뒤 `node scripts/check-cancellation.mjs`를 실행합니다. 결제 API는 로컬 승인과 H2, 정산은 Kafka와 MySQL을 사용합니다.
+- [동시 소비 테스트](https://github.com/sugowslt/kotlin-order-settlement-async/blob/0b1e259825aba952bd953a19f3175ca169c532ad/app/src/test/kotlin/com/sugowslt/ordersettlementasync/approval/ApprovalSettlementLedgerTest.kt): H2에서 같은 결제의 취소 두 건을 각각 세 번씩 동시에 처리합니다. Kafka를 통한 재전송과는 별개입니다.
+- [대사 모니터](scripts/settlement-monitor.test.mjs): `npm run verify`로 건수가 줄거나 같은 건수에서 ID가 교체될 때 직전 집계를 유지하는지 확인합니다.
+
 ## 프로젝트 저장소
 
 | 저장소 | 하는 일 |
@@ -52,7 +60,7 @@ npm run dev
 
 ## 최근 검증 결과
 
-2026-12-10에는 Kafka 3.7.1과 MySQL 8.0.44에서 정상 승인, 소비 지연, 누락 건 복구, 반복 재처리, 금액 불일치 검출을 확인했습니다. 로컬 운영 리허설에서 누락 한 건만 재처리해 건수와 gross·net 차이가 모두 0이 됐습니다. `npm run verify`는 CLI 테스트 8개와 쇼케이스 경로 4개를 확인합니다.
+2026-12-10에는 Kafka 3.7.1과 MySQL 8.0.44에서 정상 승인, 소비 지연, 누락 건 복구, 반복 재처리, 금액 불일치 검출을 확인했습니다. 로컬 운영 리허설에서 누락 한 건만 재처리해 건수와 gross·net 차이가 모두 0이 됐습니다. `npm run verify`는 CLI와 모니터 테스트, 쇼케이스 경로 4개를 확인합니다.
 
 2026-08-22 로컬에서 다음 범위를 다시 확인했습니다.
 
