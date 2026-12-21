@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { readSettlementReport } from './approval-settlement.mjs';
+import { businessDateForInstant, readSettlementReport } from './approval-settlement.mjs';
 
 const kinds = ['approval', 'adjustment'];
 const statuses = ['MATCHED', 'PENDING', 'MISSING', 'AMOUNT_MISMATCH', 'TIMESTAMP_MISMATCH', 'UNEXPECTED', 'PAYMENT_MISMATCH'];
@@ -13,10 +13,76 @@ const cycleTimeoutMs = 60000;
 const emptyCounts = () => Object.fromEntries(kinds.map(kind => [kind,
   Object.fromEntries(statuses.map(status => [status, 0]))]));
 
+function previousDay(date) {
+  // Shift KST date labels independently of the host time zone.
+  return new Date(Date.parse(date + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+}
+
 export function businessDates(now) {
-  const today = new Date(now + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
-  return [yesterday, today];
+  const today = businessDateForInstant(now);
+  return [previousDay(today), today];
+}
+
+class DateLimitExceeded extends Error {}
+class RowCountDecreased extends Error {
+  constructor(side) {
+    super('Ledger row count decreased');
+    this.side = side;
+  }
+}
+
+const sides = ['expected', 'actual'];
+const emptyDay = date => ({
+  date, approval: { expected: 0, actual: 0 }, adjustment: { expected: 0, actual: 0 },
+});
+
+function decodeState(raw) {
+  const state = JSON.parse(raw);
+  // v1 was just an array of dates; no historical row count can be inferred from it.
+  const legacy = Array.isArray(state);
+  const days = legacy ? state : state?.version === 2 ? state.days : null;
+  if (!Array.isArray(days) || !days.length) throw new Error('Invalid reconciliation state');
+  if (days.length > maxDates) throw new DateLimitExceeded();
+  const restored = new Map();
+  for (const entry of days) {
+    const day = legacy ? emptyDay(entry) : entry;
+    const date = day?.date;
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        new Date(date).toISOString().slice(0, 10) !== date || restored.has(date)) {
+      throw new Error('Invalid reconciliation date');
+    }
+    for (const kind of kinds) for (const side of sides) {
+      const count = day[kind]?.[side];
+      if (!Number.isSafeInteger(count) || count < 0 || count > maxEntries) {
+        throw new Error('Invalid ledger row count');
+      }
+    }
+    restored.set(date, day);
+  }
+  return restored;
+}
+
+// A successful cycle establishes a lower bound for each append-only ledger.
+// Changing the on-disk checkpoint cannot lower a floor already held in memory.
+function mergeDays(date, saved, retained) {
+  const day = emptyDay(date);
+  for (const kind of kinds) for (const side of sides) {
+    day[kind][side] = Math.max(saved?.[kind][side] ?? 0, retained?.[kind][side] ?? 0);
+  }
+  return day;
+}
+
+function collectionDates(previous, window) {
+  // Only bridge from the latest tracked day. Older unresolved days are not a cursor.
+  const latest = previous.sort().at(-1);
+  const dates = new Set([...previous, ...window]);
+  let day = window[0];
+  while (latest && latest < day && dates.size <= maxDates) {
+    day = previousDay(day);
+    dates.add(day);
+  }
+  if (dates.size > maxDates) throw new DateLimitExceeded();
+  return [...dates].sort();
 }
 
 function integer(value, fallback, min, max) {
@@ -55,35 +121,33 @@ export function createMonitor({
   schedule = setTimeout, unschedule = clearTimeout,
 } = {}) {
   let snapshot = { counts: emptyCounts(), success: 0, lastSuccess: 0 };
-  let retained = new Set();
+  let retained = new Map();
   let running;
   let controller;
   let stopped = false;
   let started = false;
   let timer;
 
-  function persist(dates) {
-    if (!statePath) return;
-    const temp = statePath + '.' + process.pid + '.tmp';
-    writeFileSync(temp, JSON.stringify([...dates]), { mode: 0o600, flush: true });
-    renameSync(temp, statePath);
+  function persist(days) {
+    if (statePath) {
+      const temp = statePath + '.' + process.pid + '.tmp';
+      const state = { version: 2, days: [...days.values()] };
+      writeFileSync(temp, JSON.stringify(state), { mode: 0o600, flush: true });
+      renameSync(temp, statePath);
+    }
+    retained = days;
   }
 
   function restore() {
-    if (!statePath) return [];
+    if (!statePath) return new Map();
     let raw;
     try {
       raw = readFileSync(statePath, 'utf8');
     } catch (error) {
-      if (error.code === 'ENOENT' && !retained.size) return [];
+      if (error.code === 'ENOENT' && !retained.size) return new Map();
       throw error;
     }
-    const dates = JSON.parse(raw);
-    if (!Array.isArray(dates) || !dates.length || dates.length > maxDates ||
-        !dates.every(date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date))) {
-      throw new Error('Invalid reconciliation state');
-    }
-    return dates;
+    return decodeState(raw);
   }
 
   async function collect() {
@@ -93,40 +157,52 @@ export function createMonitor({
     try {
       const checkedAtEpochMs = now();
       const window = businessDates(checkedAtEpochMs);
-      const dates = [...new Set([...restore(), ...retained, ...window])].sort();
-      if (dates.length > maxDates) throw new Error('Tracked date limit exceeded');
-      // Also retain attempted windows on failed cycles, including across midnight.
-      persist(dates);
-      retained = new Set(dates);
+      const saved = restore();
+      const dates = collectionDates([...saved.keys(), ...retained.keys()], window);
+      // Save attempted dates before I/O but advance floors only after a full, successful cycle.
+      const checkpoint = new Map(dates.map(date => [date, mergeDays(date, saved.get(date), retained.get(date))]));
+      persist(checkpoint);
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(cycleTimeoutMs)]);
       const counts = emptyCounts();
-      const unresolved = new Set();
+      const next = new Map();
       for (const date of dates) {
         currentDate = date;
+        const observed = emptyDay(date);
+        let unresolved = false;
         for (const kind of kinds) {
           currentKind = kind;
           const report = await readSettlementReport({ ...config, date, kind, checkedAtEpochMs,
             fetchImpl, signal, timeoutMs: 15000, maxResponseBytes, maxEntries });
           if (signal.aborted) throw new Error('Cycle stopped');
+          for (const side of sides) {
+            const count = report[side].count;
+            if (count < checkpoint.get(date)[kind][side]) throw new RowCountDecreased(side);
+            observed[kind][side] = count;
+          }
           for (const status of statuses) counts[kind][status] += report.counts[status] ?? 0;
           if (report.differences.length) {
-            unresolved.add(date);
+            unresolved = true;
             log(`settlement unresolved date=${date} kind=${kind}`);
           }
         }
+        if (window.includes(date) || unresolved) next.set(date, observed);
       }
-      // A successful collection is separate from the reconciliation status counts.
-      const next = new Set([...window, ...unresolved]);
+      // Retire counts with their date once it is both reconciled and outside the window.
       persist(next);
-      retained = next;
       snapshot = { counts, success: 1, lastSuccess: Math.floor(now() / 1000) };
       return true;
-    } catch {
+    } catch (error) {
       snapshot = { ...snapshot, success: 0 };
       // Never forward transport errors, URLs, ledger rows or credentials to logs.
-      log(currentDate && currentKind
-        ? `settlement collection failed date=${currentDate} kind=${currentKind}`
-        : 'settlement collection failed');
+      if (error instanceof DateLimitExceeded) {
+        log(`settlement collection failed date_limit=${maxDates}`);
+      } else if (error instanceof RowCountDecreased) {
+        log(`settlement collection failed date=${currentDate} kind=${currentKind} reason=row_count_decreased side=${error.side}`);
+      } else if (currentDate && currentKind) {
+        log(`settlement collection failed date=${currentDate} kind=${currentKind}`);
+      } else {
+        log('settlement collection failed');
+      }
       return false;
     }
   }
