@@ -1,0 +1,14 @@
+# Compose 2.24.4+. No named or anonymous storage for this synthetic check.
+services:
+  kafka:
+    volumes: !reset []
+    # apache/kafka:3.7.1 runs as appuser (1000:1000).
+    tmpfs:
+      - /var/lib/kafka/data:uid=1000,gid=1000,mode=0700
+      - /etc/kafka/secrets:uid=1000,gid=1000,mode=0700
+      - /mnt/shared/config:uid=1000,gid=1000,mode=0700
+  settlement-db:
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/mysql
+volumes: !reset {}

@@ -8,6 +8,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
@@ -19,3 +20,15 @@ jobs:
         run: test -f README.md && test -f .gitmodules
       - name: Verify settlement CLI and showcase routes
         run: npm run verify
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: 결제와 정산 서버 빌드
+        run: |
+          (cd project1 && sh gradlew bootJar --no-daemon --max-workers=2)
+          (cd project2/app && sh gradlew bootJar --no-daemon --max-workers=2)
+      - name: 취소 이벤트 재전송과 원장 대조
+        run: |
+          docker compose -f compose.approval-settlement.yaml pull kafka settlement-db
+          node scripts/check-cancellation.mjs
